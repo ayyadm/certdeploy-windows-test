@@ -42,5 +42,5 @@ jobs:
           Start-Service -Name W3SVC
           Get-Service -Name WAS, W3SVC
 
-      - name: Run the test
-        run: ./test/test.ps1
+      - name: Look at the windows
+        run: ./test/clicks.ps1
