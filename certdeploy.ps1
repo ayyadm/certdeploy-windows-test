@@ -94,7 +94,7 @@ $ErrorActionPreference = 'Stop'
 # Goes up with every change we publish. The copy on a server stays as it is until you download certdeploy again, and
 # our API keeps answering older ones. The first number is the one in its address, /v1: every 1.x works with the configs
 # you have, and updating never moves you to a 2.x. Before 1.4, it was one number: 4 was the last.
-$CertdeployVersion = '1.5'
+$CertdeployVersion = '1.6'
 $DefaultServer = 'https://ssl.redbit.net'
 $Guide = "$DefaultServer/deploy/iis"
 $OnWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
@@ -679,6 +679,38 @@ function Install-Pfx([byte[]] $Bytes, [string] $Password, [string] $FriendlyName
     }
 }
 
+# When SYSTEM imports an RSA key, such as from Task Scheduler, Windows lets only SYSTEM use it. An administrator who then
+# runs certdeploy can't: Windows says there's no such key. So this gives Administrators access, as Windows itself does with
+# every other key imported for the computer. IIS doesn't need it, so the certificate is installed without it too.
+function Grant-KeyToAdministrators([string] $Thumbprint) {
+    if ([Security.Principal.WindowsIdentity]::GetCurrent().User.Value -ne $SystemSid) {
+        return
+    }
+    try {
+        $key = (Get-Item -LiteralPath "Cert:\LocalMachine\My\$Thumbprint").PrivateKey
+    } catch {
+        # An ECDSA key: .NET can't open it this way, and Administrators have access already.
+        return
+    }
+    if ($key -isnot [Security.Cryptography.RSACryptoServiceProvider]) {
+        return
+    }
+    try {
+        $container = $key.CspKeyContainerInfo
+        $administrators = New-Object Security.Principal.SecurityIdentifier($AdministratorsSid)
+        $access = $container.CryptoKeySecurity
+        $access.AddAccessRule((New-Object Security.AccessControl.CryptoKeyAccessRule($administrators, 'FullControl', 'Allow')))
+        $parameters = New-Object Security.Cryptography.CspParameters($container.ProviderType, $container.ProviderName, $container.KeyContainerName)
+        $parameters.Flags = 'UseMachineKeyStore, UseExistingKey'
+        $parameters.KeyNumber = [int] $container.KeyNumber
+        $parameters.CryptoKeySecurity = $access
+        # Opening the key with these parameters is what saves the new access.
+        (New-Object Security.Cryptography.RSACryptoServiceProvider($parameters)).Dispose()
+    } catch {
+        Write-Message "couldn't let administrators use the new private key, so only Task Scheduler can put it on another site: $(Get-Reason $_)"
+    }
+}
+
 # Signs something with a certificate's private key, as IIS will, and throws when that doesn't work. When IIS refuses a
 # certificate, it takes the one it had off the binding too, so this comes before any binding is changed.
 function Confirm-PrivateKey([string] $Thumbprint) {
@@ -1126,6 +1158,7 @@ function Install-Certificate([string] $File) {
         $null = Get-ServerManager
         $wasInStore = Test-InStore $pfx.Thumbprint
         Install-Pfx $answer.Body $password (Get-FriendlyName $pfx.Name $config.certificate $pfx.NotAfter)
+        Grant-KeyToAdministrators $pfx.Thumbprint
 
         $result = Set-BindingCertificates $File $config $pfx
         if ($result.Refusal) {

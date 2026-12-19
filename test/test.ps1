@@ -253,6 +253,24 @@ function Assert-Stored([string] $Version) {
     Assert-That "certificate $Version is in the store, with its private key" ($stored.Count -eq 1 -and $stored[0].HasPrivateKey) "The store has $($stored.Count)."
 }
 
+# Signs with a certificate's private key, as this administrator.
+function Assert-KeyWorks([string] $Version) {
+    $found = ''
+    try {
+        $certificate = @(Get-StoredCertificate $Version)[0]
+        $data = [byte[]] (1, 2, 3)
+        $rsa = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($certificate)
+        if ($rsa) {
+            $null = $rsa.SignData($data, 'SHA256', [Security.Cryptography.RSASignaturePadding]::Pkcs1)
+        } else {
+            $null = [Security.Cryptography.X509Certificates.ECDsaCertificateExtensions]::GetECDsaPrivateKey($certificate).SignData($data, 'SHA256')
+        }
+    } catch {
+        $found = $_.Exception.Message
+    }
+    Assert-That "an administrator can use the private key of certificate $Version" ($found -eq '') "Windows said: $found"
+}
+
 # What certdeploy wrote to the event log since the last time this was called.
 function Get-NewEvents {
     Start-Sleep -Seconds 1
@@ -466,6 +484,8 @@ try {
         # Something else on the server can still use the one before, so it stays until it expires.
         Assert-Stored '101-1'
         Assert-Stored '102-1'
+        Assert-KeyWorks '101-2'
+        Assert-KeyWorks '102-2'
     }
 
     Test-Scenario 'A renewal installed by hand' {
