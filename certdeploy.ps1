@@ -94,7 +94,7 @@ $ErrorActionPreference = 'Stop'
 # Goes up with every change we publish. The copy on a server stays as it is until you download certdeploy again, and
 # our API keeps answering older ones. The first number is the one in its address, /v1: every 1.x works with the configs
 # you have, and updating never moves you to a 2.x. Before 1.4, it was one number: 4 was the last.
-$CertdeployVersion = '1.6'
+$CertdeployVersion = '1.7'
 $DefaultServer = 'https://ssl.redbit.net'
 $Guide = "$DefaultServer/deploy/iis"
 $OnWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
@@ -190,6 +190,10 @@ function Write-EventRecord([string] $Message, [string] $Type, [int] $EventId) {
     try {
         if (-not [Diagnostics.EventLog]::SourceExists($EventSource)) {
             [Diagnostics.EventLog]::CreateEventSource($EventSource, 'Application')
+        }
+        # Windows refuses an event of more than 31,839 characters, such as one that names hundreds of bindings.
+        if ($Message.Length -gt 30000) {
+            $Message = $Message.Substring(0, 30000) + '...'
         }
         [Diagnostics.EventLog]::WriteEntry($EventSource, $Message, [Diagnostics.EventLogEntryType] $Type, $EventId)
     } catch {
@@ -349,9 +353,9 @@ function Get-ConfigSummaries([string] $Directory) {
         } catch {
             continue
         }
-        $settings = @{ server = ''; token = ''; certificate = ''; site = @() }
+        $settings = @{ server = ''; token = ''; certificate = ''; site = @(); proxy = '' }
         foreach ($line in $lines) {
-            if ($line -match '^\s*(server|token|certificate|site)\s*=\s*(.*?)\s*$') {
+            if ($line -match '^\s*(server|token|certificate|site|proxy)\s*=\s*(.*?)\s*$') {
                 if ($Matches[1] -eq 'site') {
                     $settings.site += $Matches[2]
                 } else {
@@ -359,7 +363,7 @@ function Get-ConfigSummaries([string] $Directory) {
                 }
             }
         }
-        [pscustomobject] @{ File = $file.FullName; Name = $file.BaseName; Id = $settings.certificate; Sites = $settings.site; Server = $settings.server; Token = $settings.token; Lines = $lines }
+        [pscustomobject] @{ File = $file.FullName; Name = $file.BaseName; Id = $settings.certificate; Sites = $settings.site; Server = $settings.server; Token = $settings.token; Proxy = $settings.proxy; Lines = $lines }
     }
 }
 
@@ -699,6 +703,9 @@ function Grant-KeyToAdministrators([string] $Thumbprint) {
         $container = $key.CspKeyContainerInfo
         $administrators = New-Object Security.Principal.SecurityIdentifier($AdministratorsSid)
         $access = $container.CryptoKeySecurity
+        if (@($access.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]) | Where-Object { $_.IdentityReference -eq $administrators }).Count -gt 0) {
+            return
+        }
         $access.AddAccessRule((New-Object Security.AccessControl.CryptoKeyAccessRule($administrators, 'FullControl', 'Allow')))
         $parameters = New-Object Security.Cryptography.CspParameters($container.ProviderType, $container.ProviderName, $container.KeyContainerName)
         $parameters.Flags = 'UseMachineKeyStore, UseExistingKey'
@@ -1211,6 +1218,7 @@ function Update-InstalledCertificate([string] $Name, [hashtable] $Config, [strin
         return $isFine
     }
 
+    Grant-KeyToAdministrators $Latest.Installed.Thumbprint
     $result = Set-BindingCertificates $File $Config $Latest.Installed
     if ($result.Refusal) {
         Write-Problem "${Name}: $($result.Refusal)"
@@ -1503,7 +1511,7 @@ function ConvertFrom-CertificateList([string] $Text) {
 }
 
 # Asks for a deploy token until one works, three times at most. Returns it with its list of certificates, or $null.
-function Read-DeployToken([string] $Server) {
+function Read-DeployToken([string] $Server, [string] $Proxy) {
     for ($attempt = 1; $attempt -le 3; $attempt++) {
         $token = (Read-Answer 'Paste your deploy token (right-click pastes, and it stays hidden), then press Enter' -Secret) -replace '\s', ''
         $problem = ''
@@ -1514,7 +1522,7 @@ function Read-DeployToken([string] $Server) {
         } elseif ($token -notmatch '^ck_[A-Za-z0-9_-]+$') {
             $problem = "that isn't a whole token. Copy it again."
         } else {
-            $answer = Invoke-Api "$Server/api/v1/certificates" $token 'text/plain'
+            $answer = Invoke-Api "$Server/api/v1/certificates" $token 'text/plain' @{} $Proxy
             if ($answer.Status -eq 200) {
                 return @{ Token = $token; List = ConvertFrom-CertificateList ([Text.Encoding]::UTF8.GetString($answer.Body)) }
             }
@@ -1675,9 +1683,13 @@ function Read-SiteChoice($Sites, $Certificate) {
 
 # The HTTPS bindings a site needs before it can use a certificate: one for each of the site's host names that the
 # certificate covers. A site without any gets one for each of the certificate's names. A binding for any name is enough,
-# unless the site has another certificate too.
+# unless the site has another certificate too. So is one on another port: something else may have port 443.
 function Get-MissingBindings($Site, $Certificate, [string[]] $Taken, [bool] $HasOther) {
     if (-not $HasOther -and @($Site.Https | Where-Object { $_.HostName -eq '' }).Count -gt 0) {
+        return
+    }
+    $usable = @($Site.Https | Where-Object { $_.HostName -ne '' -and (Test-NameCovers $Certificate.Names $_.HostName) })
+    if ($usable.Count -gt 0 -and @($usable | Where-Object { $_.Endpoint.EndsWith(':443') }).Count -eq 0) {
         return
     }
     $hostNames = @($Site.Hosts | Where-Object { Test-NameCovers $Certificate.Names $_ })
@@ -1779,7 +1791,7 @@ function Test-ConfigWorks($Existing) {
     if (-not (Test-ServerAddress $Existing.Server) -or $Existing.Token -notmatch '^ck_[A-Za-z0-9_-]+$' -or $Existing.Id -notmatch '^\d+$') {
         return $false
     }
-    $answer = Invoke-CertificateApi @{ server = $Existing.Server.TrimEnd('/'); token = $Existing.Token; certificate = $Existing.Id; proxy = '' } 'fullchain.pem' '' ''
+    $answer = Invoke-CertificateApi @{ server = $Existing.Server.TrimEnd('/'); token = $Existing.Token; certificate = $Existing.Id; proxy = $Existing.Proxy } 'fullchain.pem' '' ''
 
     return (Get-ApiError $answer).Code -notin 'not_found', 'unauthenticated'
 }
@@ -1872,7 +1884,13 @@ function Invoke-Setup([string] $Server) {
         Assert-TrustedOwner $config.File
     }
 
-    $deployToken = Read-DeployToken $Server
+    # A config has it when this session doesn't, as with a proxy you added yourself.
+    $proxy = Get-SessionProxy $Server
+    if (-not $proxy) {
+        $proxy = [string] @($existing | Where-Object { $_.Proxy -and $_.Server.TrimEnd('/') -eq $Server } | ForEach-Object { $_.Proxy })[0]
+    }
+
+    $deployToken = Read-DeployToken $Server $proxy
     if ($null -eq $deployToken) {
         return 1
     }
@@ -1965,7 +1983,6 @@ function Invoke-Setup([string] $Server) {
 
     $updated = @($certificates | Where-Object { $_.Configs.Count -gt 0 })
     $added = @($certificates | Where-Object { $_.Configs.Count -eq 0 })
-    $proxy = Get-SessionProxy $Server
     [Console]::Out.WriteLine("`nOn this server, certdeploy will:")
     if ($updated.Count -gt 0) {
         $files = @($updated | ForEach-Object { $_.Configs } | ForEach-Object { Split-Path -Leaf $_.File })

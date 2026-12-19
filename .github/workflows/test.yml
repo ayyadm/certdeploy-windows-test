@@ -9,13 +9,15 @@ permissions:
 
 jobs:
   test:
-    name: ${{ matrix.os }}
+    name: ${{ matrix.os }}, ${{ matrix.test }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         os: [windows-2022, windows-2025]
+        # more.ps1 has the less common servers. Each needs a server of its own.
+        test: [test, more]
     defaults:
       run:
         # Windows PowerShell 5.1, as on a server. pwsh would be PowerShell 7.
@@ -43,4 +45,4 @@ jobs:
           Get-Service -Name WAS, W3SVC
 
       - name: Run the test
-        run: ./test/test.ps1
+        run: ./test/${{ matrix.test }}.ps1

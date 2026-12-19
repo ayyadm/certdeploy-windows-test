@@ -1,6 +1,9 @@
 """Answers certdeploy as https://ssl.redbit.net does, with the test's own certificates.
 
-    api.py FOLDER PORT
+    api.py FOLDER PORT [PROXY_PORT]
+
+With PROXY_PORT, it also answers as https://api.certdeploy.test, which only a proxy on that port can reach: no DNS server
+knows the name. That needs the certificate 900-1 in the folder.
 
 FOLDER is the one certificates.py filled. Each request reads state.json in it, so the test can change what's current:
 
@@ -12,9 +15,14 @@ Every request goes into requests.log, without its token.
 import json
 import os
 import re
+import select
+import socket
+import socketserver
+import ssl
 import subprocess
 import sys
 import tempfile
+import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
@@ -35,7 +43,7 @@ def make_pfx(version, details, password):
         pfx = Path(temporary) / "certificate.pfx"
         subprocess.run(
             [os.environ.get("OPENSSL", "openssl"), "pkcs12", "-export", "-in", f"{version}.pem", "-inkey", f"{version}.key",
-             "-certfile", "intermediate.pem", "-name", name, "-passout", "env:PFX_PASSWORD", "-out", str(pfx)],
+             "-certfile", "chain.pem", "-name", name, "-passout", "env:PFX_PASSWORD", "-out", str(pfx)],
             cwd=FOLDER, check=True, stdin=subprocess.DEVNULL,
             env={**os.environ, "OPENSSL_CONF": str(FOLDER / "openssl.cnf"), "PFX_PASSWORD": password},
         )
@@ -84,7 +92,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.headers.get("If-None-Match") == etag:
             return 304, {"ETag": etag}, b""
         if file == "fullchain.pem":
-            body = (FOLDER / f"{version}.pem").read_bytes() + (FOLDER / "intermediate.pem").read_bytes()
+            body = (FOLDER / f"{version}.pem").read_bytes() + (FOLDER / "chain.pem").read_bytes()
             return 200, {"ETag": etag, "Content-Type": "application/x-pem-file"}, body
 
         password = self.headers.get("X-Pfx-Password", "")
@@ -96,5 +104,43 @@ class Handler(BaseHTTPRequestHandler):
         """requests.log has them."""
 
 
+class Proxy(socketserver.StreamRequestHandler):
+    def handle(self):
+        request = self.rfile.readline().decode(errors="replace").split()
+        while self.rfile.readline().strip():
+            pass
+        with open(FOLDER / "requests.log", "a", encoding="utf-8") as log:
+            log.write(f"proxy: {' '.join(request[:2])}\n")
+        if request[:2] != ["CONNECT", "api.certdeploy.test:443"]:
+            self.wfile.write(b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n")
+            return
+        with socket.create_connection(("127.0.0.1", PORT + 1)) as server:
+            self.wfile.write(b"HTTP/1.1 200 Connection established\r\n\r\n")
+            both = [self.connection, server]
+            while True:
+                for ready in select.select(both, [], [])[0]:
+                    data = ready.recv(65536)
+                    if not data:
+                        return
+                    both[1 - both.index(ready)].sendall(data)
+
+
+class ProxyServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
+    allow_reuse_address = False
+    daemon_threads = True
+
+
+def serve_through_proxy(proxy_port):
+    (FOLDER / "api-chain.pem").write_bytes((FOLDER / "900-1.pem").read_bytes() + (FOLDER / "chain.pem").read_bytes())
+    tls = ssl.create_default_context(ssl.Purpose.CLIENT_AUTH)
+    tls.load_cert_chain(FOLDER / "api-chain.pem", FOLDER / "900-1.key")
+    server = ThreadingHTTPServer(("127.0.0.1", PORT + 1), Handler)
+    server.socket = tls.wrap_socket(server.socket, server_side=True)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=ProxyServer(("127.0.0.1", proxy_port), Proxy).serve_forever, daemon=True).start()
+
+
 if __name__ == "__main__":
+    if len(sys.argv) > 3:
+        serve_through_proxy(int(sys.argv[3]))
     ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
