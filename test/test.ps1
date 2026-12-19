@@ -150,7 +150,7 @@ function Assert-That([string] $What, [bool] $IsTrue, [string] $Found = '') {
 }
 
 function Assert-ExitCode($Result, [int] $Expected) {
-    Assert-That "the exit code is $Expected" ($Result.ExitCode -eq $Expected) "It's $($Result.ExitCode)."
+    Assert-That "the exit code is $Expected" ($Result.ExitCode -eq $Expected) "It's $($Result.ExitCode). It wrote: $($Result.Output) $($Result.Errors)"
 }
 
 function Assert-Says([string] $Text, [string] $Expected) {
