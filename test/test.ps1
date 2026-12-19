@@ -23,6 +23,8 @@ $ExistingHost = 'existing.certdeploy.test'
 $NewHost = 'new.certdeploy.test'
 
 $Certdeploy = Join-Path (Split-Path -Parent $PSScriptRoot) 'certdeploy.ps1'
+# The commands on https://ssl.redbit.net/deploy/iis, as they are there.
+$Guide = Join-Path (Split-Path -Parent $PSScriptRoot) 'guide'
 $InstalledScript = 'C:\Program Files\certdeploy\certdeploy.ps1'
 $Configs = 'C:\ProgramData\certdeploy'
 $System32 = Join-Path $env:windir 'System32'
@@ -56,12 +58,12 @@ function Read-Text([string] $File) {
 }
 
 # Runs a program with files as its input and output, and returns its exit code and what it wrote.
-function Invoke-Program([string] $Program, [string] $Arguments, [string] $InputText = '') {
+function Invoke-Program([string] $Program, [string] $Arguments, [string] $InputText = '', [string] $Folder = $Work) {
     $inputFile = Join-Path $Work 'program.in'
     $outputFile = Join-Path $Work 'program.out'
     $errorFile = Join-Path $Work 'program.err'
     [IO.File]::WriteAllText($inputFile, $InputText)
-    $process = Start-Process -FilePath $Program -ArgumentList $Arguments -NoNewWindow -PassThru -RedirectStandardInput $inputFile -RedirectStandardOutput $outputFile -RedirectStandardError $errorFile
+    $process = Start-Process -FilePath $Program -ArgumentList $Arguments -WorkingDirectory $Folder -NoNewWindow -PassThru -RedirectStandardInput $inputFile -RedirectStandardOutput $outputFile -RedirectStandardError $errorFile
     # Without this, Windows PowerShell forgets the exit code.
     $null = $process.Handle
     if (-not $process.WaitForExit(300000)) {
@@ -91,6 +93,45 @@ function Invoke-Script([string] $Script, [string] $Options = '', [string[]] $Ans
     Write-Host "    exit code $($result.ExitCode)"
 
     return $result
+}
+
+# Runs commands from the guide in a PowerShell of their own. Replace has the parts a customer changes in them. Read-Host
+# gets its answers from here, as it reads a hidden answer only from a real keyboard.
+function Invoke-Guide([string] $File, [string[]] $Answers = @(), [hashtable] $Replace = @{}) {
+    $commands = Read-Text (Join-Path $Guide $File)
+    foreach ($part in $Replace.Keys) {
+        if (-not $commands.Contains($part)) {
+            throw "guide/$File doesn't have `"$part`"."
+        }
+        $commands = $commands.Replace($part, $Replace[$part])
+    }
+    $list = (@($Answers) | ForEach-Object { "'$($_.Replace("'", "''"))'" }) -join ', '
+    $start = @'
+$TestAnswers = New-Object Collections.Queue
+foreach ($answer in @(ANSWERS)) { $TestAnswers.Enqueue($answer) }
+function Read-Host($Prompt, [switch] $AsSecureString) {
+    $answer = [string] $TestAnswers.Dequeue()
+    Write-Host "${Prompt}: $answer"
+    if ($AsSecureString) { return (New-Object Net.NetworkCredential('', $answer)).SecurePassword }
+    return $answer
+}
+'@
+    $script = Join-Path $Work "guide-$File"
+    [IO.File]::WriteAllText($script, $start.Replace('ANSWERS', $list) + "`r`n" + $commands + "`r`nexit `$LASTEXITCODE`r`n")
+    $result = Invoke-Script $script
+    Assert-That "no command in guide/$File failed" (-not $result.Errors.Contains('FullyQualifiedErrorId')) $result.Errors
+
+    return $result
+}
+
+# A download gets the script that's live. When that isn't the one tested here, such as before a release, use this one.
+function Use-TestedScript {
+    if ((Get-FileHash -LiteralPath $InstalledScript).Hash -eq (Get-FileHash -LiteralPath $Certdeploy).Hash) {
+        Assert-That "the download has the checksum in the guide" ((Get-FileHash -LiteralPath $InstalledScript).Hash -eq (Read-Text (Join-Path $Guide 'checksum.txt')).Trim())
+    } else {
+        Write-Host '::warning::The live certdeploy.ps1 is another one than this repository has, so the test goes on with this one.'
+        Copy-Item -LiteralPath $Certdeploy -Destination $InstalledScript -Force
+    }
 }
 
 function Invoke-Python([string] $Script, [string] $Arguments) {
@@ -258,6 +299,19 @@ function Invoke-Task {
     Write-Host "  > Task Scheduler ran certdeploy as $($accounts -join ', '), with result $result"
 
     return [pscustomobject] @{ Result = $result; Accounts = $accounts }
+}
+
+# Picks a certificate for a site's HTTPS binding, as someone does in IIS Manager.
+function Set-BindingByHand([string] $Site, [string] $Version) {
+    $manager = New-Object Microsoft.Web.Administration.ServerManager
+    try {
+        $binding = @($manager.Sites[$Site].Bindings | Where-Object { $_.Protocol -eq 'https' })[0]
+        $binding.CertificateHash = [byte[]] @(Get-StoredCertificate $Version)[0].GetCertHash()
+        $binding.CertificateStoreName = 'My'
+        $manager.CommitChanges()
+    } finally {
+        $manager.Dispose()
+    }
 }
 
 function Get-Bindings {
@@ -524,6 +578,165 @@ Remove-Item -Recurse -Force 'C:\Program Files\certdeploy', 'C:\ProgramData\certd
         Assert-Served $NewHost '102-4'
         Assert-Stored '101-4'
         Assert-Stored '102-4'
+    }
+
+    # From here on, the parts of the guide that do without setup.
+    Test-Scenario 'By hand: install certdeploy' {
+        $null = Invoke-Guide 'install.ps1'
+        Use-TestedScript
+        Assert-That "Windows doesn't mark it as downloaded" ($null -eq (Get-Item -LiteralPath $InstalledScript -Stream 'Zone.Identifier' -ErrorAction SilentlyContinue))
+        $version = Invoke-Guide 'version.ps1'
+        Assert-ExitCode $version 0
+        $null = (Read-Text $Certdeploy) -match "(?m)^\`$CertdeployVersion = '([\d.]+)'"
+        Assert-Says $version.Output $Matches[1]
+        Assert-ExitCode (Invoke-Script $InstalledScript '-Help') 0
+    }
+
+    Test-Scenario 'By hand: a config for each certificate' {
+        $null = Get-NewEvents
+        Publish-Certificates 5 2 $FirstToken
+        $local = @{ 'https://ssl.redbit.net' = $Server }
+        # Two wrong answers first. The second certificate has no site, as certdeploy knows the one before it.
+        $saved = Invoke-Guide 'config.ps1' @('not-a-token', $FirstToken, 'twelve', '101', $ExistingHost, 'Existing site') $local
+        Assert-Says $saved.Output 'A deploy token starts with ck_deploy_.'
+        Assert-Says $saved.Output 'It is a number, such as 12.'
+        Assert-Says $saved.Output "Saved $Configs\$ExistingHost.conf"
+        $saved = Invoke-Guide 'config.ps1' @($FirstToken, '102', $NewHost, '') $local
+        Assert-Says $saved.Output "Saved $Configs\$NewHost.conf"
+        foreach ($item in $Configs, (Join-Path $Configs "$ExistingHost.conf"), (Join-Path $Configs "$NewHost.conf")) {
+            $sids = Get-AllowedSids $item
+            Assert-That "only SYSTEM and Administrators can read $(Split-Path -Leaf $item)" ($sids -eq 'S-1-5-18, S-1-5-32-544') "These can: $sids"
+        }
+        Assert-ExitCode (Invoke-Guide 'run.ps1') 0
+        Assert-Served $ExistingHost '101-5'
+        Assert-Served $NewHost '102-5'
+        Assert-Events 1 2 'installed the new certificate'
+    }
+
+    Test-Scenario 'By hand: run it twice a day' {
+        $null = Invoke-Guide 'schedule.ps1'
+        $triggers = @((Get-ScheduledTask -TaskName 'certdeploy').Triggers)
+        Assert-That 'the task has two times a day' ($triggers.Count -eq 2) "It has $($triggers.Count)."
+        Publish-Certificates 6 1 $FirstToken
+        $task = Invoke-Task
+        Assert-That 'the result is 0' ($task.Result -eq 0) "It's $($task.Result)."
+        Assert-That 'Windows ran it as SYSTEM' (@($task.Accounts).Count -eq 1 -and $task.Accounts[0] -match '(^|\\)SYSTEM$|^S-1-5-18$') "It ran as: $(@($task.Accounts) -join ', ')"
+        Assert-Served $ExistingHost '101-6'
+        Assert-Served $NewHost '102-6'
+        Assert-Events 1 2 'installed the new certificate'
+        $status = Invoke-Guide 'status.ps1'
+        Assert-ExitCode $status 0
+        Assert-Says $status.Output 'Task Scheduler runs certdeploy by itself.'
+    }
+
+    Test-Scenario 'Install a certificate again' {
+        # As certlm.msc deletes it: its private key stays behind.
+        Remove-Item -LiteralPath "Cert:\LocalMachine\My\$($Thumbprints['101-6'])"
+        Assert-That 'the certificate is gone' (@(Get-StoredCertificate '101-6').Count -eq 0)
+        Assert-ExitCode (Invoke-Guide 'run.ps1') 0
+        Assert-Stored '101-6'
+        Assert-Served $ExistingHost '101-6'
+        Restart-Service -Name 'W3SVC' -Force
+        Assert-Served $ExistingHost '101-6'
+        $null = Get-NewEvents
+    }
+
+    Test-Scenario 'Pick another certificate in IIS, then add the site in the config' {
+        Set-BindingByHand 'New site' 'placeholder'
+        Assert-Served $NewHost 'placeholder'
+        $status = Invoke-Guide 'status.ps1'
+        Assert-Says ($status.Output + $status.Errors) 'No site uses it'
+        $null = Invoke-Guide 'run.ps1'
+        Assert-Served $NewHost 'placeholder' -Still
+        Add-Content -LiteralPath (Join-Path $Configs "$NewHost.conf") 'site=New site'
+        Assert-ExitCode (Invoke-Guide 'run.ps1') 0
+        Assert-Served $NewHost '102-6'
+        $null = Get-NewEvents
+    }
+
+    Test-Scenario 'Stop using a certificate' {
+        Set-BindingByHand 'New site' 'placeholder'
+        $null = Invoke-Guide 'stop.ps1' @() @{ 'example.com' = $NewHost }
+        Publish-Certificates 7 1 $FirstToken
+        Assert-ExitCode (Invoke-Guide 'run.ps1') 0
+        Assert-Served $ExistingHost '101-7'
+        Assert-Served $NewHost 'placeholder' -Still
+        Assert-That "the one that isn't used any more wasn't installed" (@(Get-StoredCertificate '102-7').Count -eq 0)
+        Assert-ExitCode (Invoke-Guide 'status.ps1') 0
+        $null = Get-NewEvents
+    }
+
+    Test-Scenario 'Your own key: a CSR that Windows made, and its renewal' {
+        $certreq = Join-Path $System32 'certreq.exe'
+        $certutil = Join-Path $System32 'certutil.exe'
+        # What IIS Manager asks Windows for.
+        [IO.File]::WriteAllText((Join-Path $Work 'own.inf'), @"
+[NewRequest]
+Subject = "CN=$NewHost"
+KeyLength = 2048
+KeySpec = 1
+KeyUsage = 0xa0
+MachineKeySet = TRUE
+Exportable = TRUE
+RequestType = PKCS10
+ProviderName = "Microsoft RSA SChannel Cryptographic Provider"
+ProviderType = 12
+"@)
+        Assert-ExitCode (Invoke-Program $certreq '-new -q -machine own.inf own.csr') 0
+        foreach ($version in '103-1', '103-2') {
+            $signed = Invoke-Python 'certificates.py' ('sign "{0}" {1} own.csr {2} {3}' -f $Work, $version, $(if ($version -eq '103-1') { 20 } else { 1 }), $NewHost)
+            if ($signed.ExitCode -ne 0) {
+                throw $signed.Errors
+            }
+            $Thumbprints[$version] = [string] ($signed.Output | ConvertFrom-Json).thumbprint
+        }
+        # Complete Certificate Request.
+        $accepted = Invoke-Program $certreq '-accept -q -machine 103-1.pem'
+        Assert-That 'Windows takes the first certificate' ($accepted.ExitCode -eq 0) ($accepted.Output + $accepted.Errors)
+        Assert-Stored '103-1'
+        Set-BindingByHand 'New site' '103-1'
+        Assert-Served $NewHost '103-1'
+
+        # The renewal: import it under Personal, then the guide's command, with the serial number as our page shows it.
+        $imported = Invoke-Program $certutil '-addstore My 103-2.pem'
+        Assert-ExitCode $imported 0
+        $hadKey = @(Get-StoredCertificate '103-2')[0].HasPrivateKey
+        Write-Host "    before the command, it $(if ($hadKey) { 'has' } else { "doesn't have" }) its private key"
+        $serial = (Read-Text (Join-Path $Work '103-2.json') | ConvertFrom-Json).serial
+        Assert-ExitCode (Invoke-Guide 'repair.ps1' @() @{ 'SERIAL' = $serial }) 0
+        Assert-Stored '103-2'
+        Set-BindingByHand 'New site' '103-2'
+        Assert-Served $NewHost '103-2'
+    }
+
+    Test-Scenario "The guide's first commands, on a server without certdeploy" {
+        $null = Invoke-Guide 'remove.ps1'
+        # All but the last line, which is setup.
+        $null = Invoke-Guide 'update.ps1'
+        Use-TestedScript
+        $lines = @((Read-Text (Join-Path $Guide 'setup.ps1')).Trim() -split "`r?`n")
+        $first = (Read-Text (Join-Path $Guide 'update.ps1')).Trim() -replace "`r`n", "`n"
+        Assert-That 'the lines before setup are the ones that update it' ((@($lines[0..($lines.Count - 2)]) -join "`n") -eq $first)
+        $program, $options = $lines[$lines.Count - 1] -split ' ', 2
+        Assert-That 'the last line starts setup' ($program -eq 'powershell.exe' -and $options -match ' -Setup$') $lines[$lines.Count - 1]
+        Publish-Certificates 8 1 $FirstToken
+        # The token, the site by its name for each, as none has an older one of ours, and yes.
+        $result = Invoke-Program $PowerShell "$options -Server $Server" "$FirstToken`r`nExisting site`r`nNew site`r`ny`r`n" (Split-Path -Parent $InstalledScript)
+        Write-Indented ($result.Output + $result.Errors)
+        Assert-ExitCode $result 0
+        Assert-Says $result.Output 'All done.'
+        Assert-Served $ExistingHost '101-8'
+        Assert-Served $NewHost '102-8'
+    }
+
+    Test-Scenario 'Update certdeploy' {
+        $null = Get-NewEvents
+        $null = Invoke-Guide 'update.ps1'
+        Use-TestedScript
+        Assert-ExitCode (Invoke-Guide 'run.ps1') 0
+        Assert-Served $ExistingHost '101-8' -Still
+        Assert-Served $NewHost '102-8' -Still
+        Assert-NoEvents
     }
 } finally {
     $failed = @($Results | Where-Object { -not $_.Passed })
