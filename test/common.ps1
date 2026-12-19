@@ -155,7 +155,7 @@ function Assert-Says([string] $Text, [string] $Expected) {
 
 function Test-Scenario([string] $Name, [scriptblock] $Steps) {
     $script:Scenario = $Name
-    Write-Host "`n=== $Name"
+    Write-Host "`n=== $Name ($(Get-Date -Format 'HH:mm:ss'))"
     try {
         & $Steps
     } catch {

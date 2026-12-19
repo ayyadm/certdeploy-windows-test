@@ -949,9 +949,7 @@ function Set-BindingCertificates([string] $File, [hashtable] $Config, [hashtable
     }
 
     try {
-        foreach ($change in $plan.Changes) {
-            Set-BindingCertificate $change.Site $change.Information $Certificate.Thumbprint 'My'
-        }
+        Set-NewCertificate $plan.Changes $Certificate.Thumbprint
         Confirm-BindingCertificates $plan.Changes $Certificate.Thumbprint
     } catch {
         $reason = Get-Reason $_
@@ -970,6 +968,30 @@ function Set-BindingCertificates([string] $File, [hashtable] $Config, [hashtable
     }
 
     return $result
+}
+
+# Gives bindings a new certificate. The ones that have another certificate now change in one go: a server can have
+# hundreds of them, and reading IIS again for each takes minutes.
+function Set-NewCertificate($Changes, [string] $Thumbprint) {
+    $wanted = @{}
+    foreach ($change in $Changes) {
+        $wanted["$($change.Site)|$($change.Information)"] = $change
+    }
+    $manager = Get-ServerManager
+    $hasChanged = $false
+    foreach ($entry in @(Get-HttpsBindings $manager)) {
+        if ($entry.Thumbprint -and $entry.Thumbprint -ne $Thumbprint -and $wanted.ContainsKey("$($entry.Site)|$($entry.Information)")) {
+            $entry.Binding.CertificateHash = ConvertFrom-Hex $Thumbprint
+            $entry.Binding.CertificateStoreName = 'My'
+            $hasChanged = $true
+        }
+    }
+    if ($hasChanged) {
+        $manager.CommitChanges()
+    }
+    foreach ($change in @($Changes | Where-Object { -not $_.Thumbprint })) {
+        Set-BindingCertificate $change.Site $change.Information $Thumbprint 'My'
+    }
 }
 
 # Gives one binding a certificate, unless it has it already. The binding is read again first, as bindings that share an
@@ -1707,6 +1729,22 @@ function Get-MissingBindings($Site, $Certificate, [string[]] $Taken, [bool] $Has
     }
 }
 
+# The program that has port 443 on every address, when it isn't Windows, which has it for IIS. Or nothing.
+function Get-PortOwner {
+    try {
+        foreach ($listener in @(Get-NetTCPConnection -State Listen -LocalPort 443 -ErrorAction Stop)) {
+            # Windows itself is process 4.
+            if ($listener.OwningProcess -ne 4 -and $listener.LocalAddress -in '0.0.0.0', '::') {
+                return [string] (Get-Process -Id $listener.OwningProcess -ErrorAction Stop).Name
+            }
+        }
+    } catch {
+        # Nothing listens on it, or Windows doesn't say what does.
+    }
+
+    return ''
+}
+
 # Adds an HTTPS binding on port 443. With a host name, it uses SNI. certdeploy puts the certificate on it.
 function Add-HttpsBinding($Manager, [string] $SiteName, [string] $HostName) {
     $site = @($Manager.Sites | Where-Object { $_.Name -eq $SiteName })[0]
@@ -1979,6 +2017,12 @@ function Invoke-Setup([string] $Server) {
                 }
             }
         }
+    }
+
+    $program = if (@($newBindings).Count -gt 0) { Get-PortOwner } else { '' }
+    if ($program) {
+        Write-SetupProblem "$program uses port 443 here, so IIS can't: a site with a new HTTPS binding would stop. Nothing was changed. Stop $program, or give the site an HTTPS binding on another port in IIS Manager. Then run setup again."
+        return 1
     }
 
     $updated = @($certificates | Where-Object { $_.Configs.Count -gt 0 })

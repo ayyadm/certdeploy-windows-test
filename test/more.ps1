@@ -75,7 +75,8 @@ $List = @(
     @(207, 'rsa', "hosting.$T"),
     @(208, 'ec', "*.wild.$T"),
     @(209, 'rsa', "one.two.$T"),
-    @(210, 'ec', "two.two.$T")
+    @(210, 'ec', "two.two.$T"),
+    @(211, 'ec', "one.shared.$T two.shared.$T")
 )
 
 try {
@@ -105,6 +106,9 @@ try {
         $null = Add-Site $manager 'Hosting' @("http|*:80:hosting.$T", "https|*:443:hosting.$T|1|WebHosting")
         $null = Add-Site $manager 'Wild' @("http|*:80:a.wild.$T", "http|*:80:b.wild.$T", "http|*:80:far.b.wild.$T")
         $null = Add-Site $manager 'Two' @("http|*:80:one.two.$T", "http|*:80:two.two.$T")
+        # Without SNI, Windows keeps one certificate for both.
+        $null = Add-Site $manager 'Shared 1' @("http|*:80:one.shared.$T", "https|*:9443:one.shared.$T")
+        $null = Add-Site $manager 'Shared 2' @("http|*:80:two.shared.$T", "https|*:9443:two.shared.$T")
         $null = Add-Site $manager 'Files' @('ftp|*:21:')
         $manager.CommitChanges()
         $manager.Dispose()
@@ -146,6 +150,7 @@ try {
         Assert-That "the wildcard isn't on the name it doesn't cover" (@(Get-Bindings | Where-Object { $_.Information -like '*far.b.wild*' -and $_.Protocol -eq 'https' }).Count -eq 0)
         Assert-Served "one.two.$T" '209-1'
         Assert-Served "two.two.$T" '210-1'
+        Assert-Served "one.shared.$T" '211-1' -OnPort 9443
         $manager = New-Object Microsoft.Web.Administration.ServerManager
         $states = @($manager.Sites | Where-Object { $_.Name -notin 'Files', 'Stopped' } | Where-Object { [string] $_.State -ne 'Started' } | ForEach-Object { "$($_.Name): $($_.State)" })
         Assert-That 'every site still runs' ($states.Count -eq 0) ($states -join ', ')
@@ -175,6 +180,7 @@ try {
             Assert-Served $item[0] $item[1]
         }
         Assert-Served "port.$T" '203-2' -OnPort 8443
+        Assert-Served "two.shared.$T" '211-2' -OnPort 9443
         Assert-Served '_address' '205-2' -Address '127.0.0.2'
         Assert-Served '_address' '205-2' -Address '::1'
         Assert-That "applicationHost.config has the same settings" ((Get-Configuration) -eq $configuration)
@@ -361,7 +367,9 @@ try {
         Publish-Current $Token @('220')
         $watch = [Diagnostics.Stopwatch]::StartNew()
         $result = Invoke-Program $PowerShell ('-NoProfile -ExecutionPolicy Bypass -File "{0}" -Setup -Server {1}' -f $Certdeploy, $Server) "$Token`r`nMany`r`ny`r`n"
-        Write-Host "    setup took $([int] $watch.Elapsed.TotalSeconds) seconds, and wrote $($result.Output.Length) characters"
+        $seconds = [int] $watch.Elapsed.TotalSeconds
+        Write-Host "    setup took $seconds seconds, and wrote $($result.Output.Length) characters"
+        Assert-That 'setup takes less than 5 minutes' ($seconds -lt 300) "It took $seconds seconds."
         Assert-That 'setup works' ($result.ExitCode -eq 0) "$($result.Errors)"
         Assert-Served "$long-1.many.$T" '220-1'
         Assert-Served "$long-400.many.$T" '220-1'

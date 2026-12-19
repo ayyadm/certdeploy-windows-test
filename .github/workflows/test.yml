@@ -5,7 +5,8 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  # Only on this branch: each job saves its log in a branch of its own.
+  contents: write
 
 jobs:
   test:
@@ -45,4 +46,25 @@ jobs:
           Get-Service -Name WAS, W3SVC
 
       - name: Run the test
-        run: ./test/${{ matrix.test }}.ps1
+        timeout-minutes: 45
+        run: |
+          & ./test/${{ matrix.test }}.ps1 *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\log.txt"
+          exit $LASTEXITCODE
+
+      - name: Save the log
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $folder = "$env:RUNNER_TEMP\log"
+          $null = New-Item -ItemType Directory -Force -Path $folder
+          Copy-Item "$env:RUNNER_TEMP\log.txt" $folder
+          Set-Location $folder
+          git init -q
+          git config user.name 'certdeploy test'
+          git config user.email 'certdeploy-test@example.invalid'
+          git add -A
+          git commit -q -m 'The log'
+          git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/${{ github.repository }}.git" HEAD:refs/heads/log-${{ matrix.os }}-${{ matrix.test }}
+          exit 0
