@@ -1,0 +1,2 @@
+# Git for Windows would change the line endings, and then the checksum of certdeploy.ps1 is wrong.
+* -text

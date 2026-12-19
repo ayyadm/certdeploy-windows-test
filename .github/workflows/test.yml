@@ -1,0 +1,46 @@
+name: certdeploy.ps1 on Windows
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    defaults:
+      run:
+        # Windows PowerShell 5.1, as on a server. pwsh would be PowerShell 7.
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check that certdeploy.ps1 is the published one
+        run: |
+          $expected = (Get-Content -LiteralPath certdeploy.ps1.sha256 -Raw).Trim()
+          $hash = (Get-FileHash -LiteralPath certdeploy.ps1 -Algorithm SHA256).Hash
+          if ($hash -ne $expected) { throw "certdeploy.ps1 has the SHA-256 $hash, not $expected." }
+          Write-Host "certdeploy.ps1: $hash"
+
+      - name: Install IIS
+        run: |
+          $result = Install-WindowsFeature -Name Web-Server, Web-Mgmt-Console, Web-Scripting-Tools
+          $result | Format-List Success, RestartNeeded, ExitCode
+          if (-not $result.Success) { throw 'IIS could not be installed.' }
+          Set-Service -Name WAS -StartupType Manual
+          Set-Service -Name W3SVC -StartupType Automatic
+          Start-Service -Name W3SVC
+          Get-Service -Name WAS, W3SVC
+
+      - name: Run the test
+        run: ./test/test.ps1
