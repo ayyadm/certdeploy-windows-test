@@ -1,8 +1,9 @@
 #Requires -Version 5.1
 
-# Runs certdeploy with one part replaced: it puts each new certificate in the store without its private key. IIS can't
-# use one like that, so it refuses it, and the rest of certdeploy has to deal with that.
-param([string] $Certdeploy)
+# Runs certdeploy with one part replaced: it puts each new certificate in the store without its private key. certdeploy
+# should notice that before it changes IIS. With -SkipKeyCheck, it doesn't look, so IIS gets the certificate, refuses it,
+# and takes the one it had off the binding too. certdeploy has to put that one back.
+param([string] $Certdeploy, [switch] $SkipKeyCheck)
 
 . $Certdeploy
 
@@ -20,6 +21,11 @@ function Install-Pfx([byte[]] $Bytes, [string] $Password, [string] $FriendlyName
         $store.Add($withoutKey)
     } finally {
         $store.Close()
+    }
+}
+
+if ($SkipKeyCheck) {
+    function Confirm-PrivateKey([string] $Thumbprint) {
     }
 }
 

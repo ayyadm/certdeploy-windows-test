@@ -431,9 +431,19 @@ try {
         Assert-NoEvents
     }
 
-    Test-Scenario 'IIS refuses the new certificate' {
+    Test-Scenario "The new certificate's private key doesn't work" {
         Publish-Certificates 4 5 $FirstToken
         $result = Invoke-Script (Join-Path $PSScriptRoot 'refused.ps1') ('"{0}"' -f $InstalledScript)
+        Assert-ExitCode $result 1
+        Assert-Says $result.Errors "the new certificate's private key doesn't work on this server, so certdeploy left IIS as it is."
+        Assert-Served $ExistingHost '101-3' -Still
+        Assert-Served $NewHost '102-3' -Still
+        Assert-That "the certificates without a key aren't in the store any more" (@(Get-StoredCertificate '101-4').Count -eq 0 -and @(Get-StoredCertificate '102-4').Count -eq 0)
+        Assert-Events 2 2 "the new certificate's private key doesn't work"
+    }
+
+    Test-Scenario 'IIS refuses the new certificate' {
+        $result = Invoke-Script (Join-Path $PSScriptRoot 'refused.ps1') ('"{0}" -SkipKeyCheck' -f $InstalledScript)
         Assert-ExitCode $result 1
         Assert-Says $result.Errors "IIS didn't take the new certificate, so its bindings are back on the previous one."
         Assert-Served $ExistingHost '101-3' -Still
@@ -448,6 +458,16 @@ try {
         Assert-Served $ExistingHost '101-4'
         Assert-Served $NewHost '102-4'
         Assert-Events 1 2 'installed the new certificate'
+    }
+
+    Test-Scenario 'A site that lost its certificate' {
+        $lost = Invoke-Program (Join-Path $System32 'netsh.exe') 'http delete sslcert ipport=0.0.0.0:443'
+        Assert-ExitCode $lost 0
+        $result = Invoke-Script $InstalledScript
+        Assert-ExitCode $result 0
+        Assert-Served $ExistingHost '101-4'
+        Assert-Served $NewHost '102-4' -Still
+        Assert-Events 1 1 'the certificate is now on Existing site'
     }
 
     Test-Scenario 'The token stops working' {

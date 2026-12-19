@@ -640,10 +640,10 @@ function Read-Pfx([byte[]] $Bytes, [string] $Password) {
             throw "the PFX we got has no private key. Nothing was changed."
         }
         $pfx = Get-CertificateInfo $leaves[0]
-        $pfx.Name = $leaves[0].GetNameInfo([Security.Cryptography.X509Certificates.X509NameType]::DnsName, $false)
         if ($pfx.Names.Count -eq 0) {
-            $pfx.Names = @($pfx.Name)
+            $pfx.Names = @($leaves[0].GetNameInfo([Security.Cryptography.X509Certificates.X509NameType]::DnsName, $false))
         }
+        $pfx.Name = $pfx.Names[0]
 
         return $pfx
     } finally {
@@ -677,6 +677,24 @@ function Install-Pfx([byte[]] $Bytes, [string] $Password, [string] $FriendlyName
         $personal.Close()
         $intermediates.Close()
     }
+}
+
+# Signs something with a certificate's private key, as IIS will, and throws when that doesn't work. When IIS refuses a
+# certificate, it takes the one it had off the binding too, so this comes before any binding is changed.
+function Confirm-PrivateKey([string] $Thumbprint) {
+    $certificate = Get-Item -LiteralPath "Cert:\LocalMachine\My\$Thumbprint"
+    $data = [Text.Encoding]::ASCII.GetBytes('certdeploy')
+    $sha256 = [Security.Cryptography.HashAlgorithmName]::SHA256
+    $rsa = [Security.Cryptography.X509Certificates.RSACertificateExtensions]::GetRSAPrivateKey($certificate)
+    if ($rsa) {
+        $null = $rsa.SignData($data, $sha256, [Security.Cryptography.RSASignaturePadding]::Pkcs1)
+        return
+    }
+    $ecdsa = [Security.Cryptography.X509Certificates.ECDsaCertificateExtensions]::GetECDsaPrivateKey($certificate)
+    if (-not $ecdsa) {
+        throw "it isn't in the certificate store."
+    }
+    $null = $ecdsa.SignData($data, $sha256)
 }
 
 function Remove-OurCertificate([string] $Thumbprint) {
@@ -877,19 +895,24 @@ function Get-BindingPlan($Manager, [string] $File, [hashtable] $Config, [hashtab
 # Puts a certificate on the bindings that should use it. When IIS refuses, it puts the previous ones back, and says so
 # in Refusal. KeepNew is set when a binding may still need the new certificate.
 function Set-BindingCertificates([string] $File, [hashtable] $Config, [hashtable] $Certificate) {
-    $manager = Get-ServerManager
-    $plan = Get-BindingPlan $manager $File $Config $Certificate
+    $plan = Get-BindingPlan (Get-ServerManager) $File $Config $Certificate
     $result = @{ Changes = $plan.Changes; Using = $plan.Using; Problems = $plan.Problems; Refusal = ''; KeepNew = $false }
     if ($plan.Changes.Count -eq 0) {
         return $result
     }
 
     try {
-        foreach ($entry in $plan.Changes) {
-            $entry.Binding.CertificateHash = ConvertFrom-Hex $Certificate.Thumbprint
-            $entry.Binding.CertificateStoreName = 'My'
+        Confirm-PrivateKey $Certificate.Thumbprint
+    } catch {
+        $result.Refusal = "the new certificate's private key doesn't work on this server, so certdeploy left IIS as it is. Run certdeploy again. If it says this again, look for problems with the server's disk or its keys. Windows said: $(Get-Reason $_)"
+
+        return $result
+    }
+
+    try {
+        foreach ($change in $plan.Changes) {
+            Set-BindingCertificate $change.Site $change.Information $Certificate.Thumbprint 'My'
         }
-        $manager.CommitChanges()
         Confirm-BindingCertificates $plan.Changes $Certificate.Thumbprint
     } catch {
         $reason = Get-Reason $_
@@ -910,33 +933,58 @@ function Set-BindingCertificates([string] $File, [hashtable] $Config, [hashtable
     return $result
 }
 
-# Reads the bindings again, as IIS has them now, and throws unless each changed one uses the certificate.
-function Confirm-BindingCertificates($Changes, [string] $Thumbprint) {
+# Gives one binding a certificate, unless it has it already. The binding is read again first, as bindings that share an
+# address and port share its certificate too.
+function Set-BindingCertificate([string] $Site, [string] $Information, [string] $Thumbprint, [string] $Store) {
+    $manager = Get-ServerManager
+    foreach ($entry in @(Get-HttpsBindings $manager)) {
+        if ($entry.Site -ne $Site -or $entry.Information -ne $Information -or $entry.Thumbprint -eq $Thumbprint) {
+            continue
+        }
+        if ($entry.Thumbprint) {
+            $entry.Binding.CertificateHash = ConvertFrom-Hex $Thumbprint
+            $entry.Binding.CertificateStoreName = $Store
+            $manager.CommitChanges()
+            continue
+        }
+        # Once IIS has refused a certificate, the binding has none, and IIS ignores a new CertificateHash on it without
+        # an error. This works, and on a binding that never had one too.
+        $method = $entry.Binding.Methods['AddSslCertificate'].CreateInstance()
+        $method.Input.SetAttributeValue('certificateHash', $Thumbprint)
+        $method.Input.SetAttributeValue('certificateStoreName', $Store)
+        $null = $method.Execute()
+    }
+}
+
+# Reads the bindings again, as IIS has them now, and throws unless each one has the given certificate or, without one,
+# the certificate it had before.
+function Confirm-BindingCertificates($Changes, [string] $Thumbprint = '') {
     $bindings = @(Get-HttpsBindings (Get-ServerManager))
     foreach ($change in $Changes) {
+        $expected = if ($Thumbprint) { $Thumbprint } else { $change.Thumbprint }
         $now = @($bindings | Where-Object { $_.Site -eq $change.Site -and $_.Information -eq $change.Information })
-        if ($now.Count -eq 0 -or $now[0].Thumbprint -ne $Thumbprint) {
-            throw "the binding $($change.Information) of $($change.Site) didn't take the new certificate."
+        if ($now.Count -eq 0 -or $now[0].Thumbprint -ne $expected) {
+            throw "the binding $($change.Information) of $($change.Site) doesn't have the certificate it was given."
         }
     }
 }
 
-# Puts back the certificates bindings had before. Ones that had none keep the new one.
+# Puts back the certificates bindings had before, and checks that they're there. One binding that fails doesn't stop the
+# others. Ones that had none are left as they are.
 function Restore-BindingCertificates($Changes) {
-    $manager = Get-ServerManager
-    $bindings = @(Get-HttpsBindings $manager)
-    foreach ($change in $Changes) {
-        if (-not $change.Thumbprint) {
-            continue
-        }
-        foreach ($entry in $bindings) {
-            if ($entry.Site -eq $change.Site -and $entry.Information -eq $change.Information) {
-                $entry.Binding.CertificateHash = ConvertFrom-Hex $change.Thumbprint
-                $entry.Binding.CertificateStoreName = $change.Store
-            }
+    $before = @($Changes | Where-Object { $_.Thumbprint })
+    $failure = $null
+    foreach ($change in $before) {
+        try {
+            Set-BindingCertificate $change.Site $change.Information $change.Thumbprint $change.Store
+        } catch {
+            $failure = $_
         }
     }
-    $manager.CommitChanges()
+    if ($failure) {
+        throw $failure
+    }
+    Confirm-BindingCertificates $before
 }
 
 function Get-BindingList($Bindings) {
