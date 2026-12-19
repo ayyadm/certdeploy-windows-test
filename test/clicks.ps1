@@ -153,7 +153,8 @@ Part 'iis-server' {
     Show-Tree $iis 100
 }
 Part 'iis-server-certificates' {
-    Click (Wait-Element $iis 'Server Certificates') 2
+    # Its icon: the list doesn't tell its items' names.
+    Click-At 257 525 2
     Start-Sleep -Seconds 4
     Show-Tree $iis 100
 }
@@ -196,13 +197,13 @@ Part 'iis-bindings' {
     Show-Tree $iis 60
 }
 Part 'iis-edit-binding' {
-    try { Click (Wait-Element $iis 'https*' '' 5) } catch { Note "   $($_.Exception.Message)" }
+    Click-At 227 347
     Click (Wait-Element $iis 'Edit*')
     Start-Sleep -Seconds 2
     Show-Tree $iis 60
 }
 Part 'iis-edit-binding-list' {
-    Click (Wait-Element $iis '*SSL certificate*' 'ComboBox' 5)
+    Send-Keys '{TAB}{TAB}{TAB}{TAB}' 1
     Send-Keys '%{DOWN}' 1
 }
 Part 'iis-closed' {
