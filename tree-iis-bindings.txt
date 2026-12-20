@@ -1,0 +1,63 @@
+ControlType.Window "Internet Information Services (IIS) Manager" 60 60 940 600
+ControlType.Window "Site Bindings" 201 167 658 385
+ControlType.Pane "" 209 198 642 306
+ControlType.Pane "" 223 212 614 278
+ControlType.Pane "" 223 212 496 278
+ControlType.Pane "" 225 214 492 24
+ControlType.Pane "Add..." 732 212 105 27
+ControlType.Pane "Edit..." 732 245 105 27
+ControlType.Pane "Remove" 732 279 105 27
+ControlType.Pane "Browse" 732 312 105 27
+ControlType.Pane "" 209 504 642 40
+ControlType.Pane "" 209 504 642 40
+ControlType.Pane "Close" 732 504 105 27
+ControlType.Pane "" 68 91 924 561
+ControlType.Pane "" 68 148 924 481
+ControlType.Pane "" 275 149 510 452
+ControlType.Pane "" 288 194 484 394
+ControlType.Pane "" 288 201 484 387
+ControlType.Pane "" 289 231 482 356
+ControlType.Pane "" 289 202 482 29
+ControlType.Pane "" 330 205 121 23
+ControlType.Pane "" 333 208 98 17
+ControlType.Pane "" 288 194 484 7
+ControlType.Pane "My website Home" 333 162 439 25
+ControlType.Pane "" 275 601 510 27
+ControlType.Pane "" 269 149 6 479
+ControlType.Pane "" 785 149 6 479
+ControlType.Pane "" 791 149 200 479
+ControlType.Pane "Alerts" 792 150 198 23
+ControlType.Pane "" 792 173 198 91
+ControlType.Pane "No default SSL site has been created. To support browsers without SNI capabilities, it is recommended to create a default SSL site." 820 180 160 75
+ControlType.Pane "" 800 179 16 16
+ControlType.Pane "Actions" 792 264 198 23
+ControlType.Pane "" 792 287 198 340
+ControlType.Pane "Help" 818 771 32 20
+ControlType.Pane "HSTS..." 818 746 43 20
+ControlType.Pane "Limits..." 818 726 48 20
+ControlType.Pane "Configure" 818 706 62 20
+ControlType.Pane "Advanced Settings..." 818 681 114 20
+ControlType.Pane "Browse www.example.com on *:443 (https)" 818 646 153 30
+ControlType.Pane "Browse example.com on *:443 (https)" 818 616 140 30
+ControlType.Pane "Browse www.example.com on *:80 (http)" 818 586 153 30
+ControlType.Pane "Browse example.com on *:80 (http)" 818 556 140 30
+ControlType.Pane "Browse Website" 818 536 98 20
+ControlType.Pane "Stop" 818 511 31 20
+ControlType.Pane "Start" 818 491 31 20
+ControlType.Pane "Restart" 818 471 43 20
+ControlType.Pane "View Virtual Directories" 818 421 128 20
+ControlType.Pane "View Applications" 818 401 101 20
+ControlType.Pane "Basic Settings..." 818 376 88 20
+ControlType.Pane "Bindings..." 818 356 62 20
+ControlType.Pane "Edit Site" 818 336 53 20
+ControlType.Pane "Edit Permissions..." 818 311 102 20
+ControlType.Pane "Explore" 818 291 46 20
+ControlType.Pane "Manage Website" 792 446 179 25
+ControlType.Pane "" 69 149 200 479
+ControlType.Pane "" 70 198 198 429
+ControlType.Pane "" 70 173 198 25
+ControlType.Pane "Connections" 70 150 198 23
+ControlType.Pane "" 68 124 924 24
+ControlType.Pane "" 68 91 924 33
+ControlType.Pane "" 145 94 732 25
+ControlType.Pane "" 68 629 924 23

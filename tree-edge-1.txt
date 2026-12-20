@@ -1,0 +1,49 @@
+ControlType.Window "example.com - Profile 1 - Microsoft​ Edge" 60 60 900 700
+ControlType.Pane "example.com - Microsoft Edge" 68 60 884 692
+ControlType.Pane "" 68 60 884 692
+ControlType.Pane "" 68 60 884 692
+ControlType.Pane "" 814 61 138 39
+ControlType.Button "Minimize" 814 61 46 39
+ControlType.Button "Maximize" 860 61 46 39
+ControlType.Button "Close" 906 61 46 39
+ControlType.Pane "" 68 60 884 692
+ControlType.Pane "" 68 60 884 80
+ControlType.ToolBar "App bar" 68 100 884 40
+ControlType.Button "Back" 72 104 32 32
+ControlType.Button "Refresh" 108 104 32 32
+ControlType.Group "" 144 104 621 32
+ControlType.Button "View site information" 148 108 24 24
+ControlType.Edit "Address and search bar" 172 108 561 24
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" 737 108 24 24
+ControlType.Button "Add this page to favorites (Ctrl+D)" 737 108 24 24
+ControlType.Pane "" 769 100 32 40
+ControlType.Button "Favorites" 769 104 32 32
+ControlType.Button "Profile 1 Profile, Please sign in" 805 104 32 32
+ControlType.Button "Settings and more (Alt+F)" 841 104 32 32
+ControlType.Button "Chat" 877 104 71 32
+ControlType.Text "For quick access, place your favorites here on the favorites bar." 265 126 386 28
+ControlType.Hyperlink "Manage favorites now" 655 126 122 28
+ControlType.Pane "" 68 140 884 612
+ControlType.Pane "" 68 140 884 612
+ControlType.Pane "" 68 140 884 612
+ControlType.Pane "" 68 140 884 612
+ControlType.Pane "" 68 140 884 612
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Document "" 72 140 876 608
+ControlType.Text "My website" 80 148 76 17
+ControlType.Edit "" ∞ ∞ -∞ -∞
+ControlType.Tab "Tab bar" 70 60 744 41
+ControlType.Button "Search tabs" 72 60 32 36
+ControlType.Pane "" 100 60 256 41
+ControlType.Tab "" 100 60 256 41
+ControlType.TabItem "example.com - Memory usage - 24.5 MB" 100 60 256 41
+ControlType.Button "Close tab" 324 72 16 16
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" 100 60 256 41
+ControlType.Button "New Tab" 352 60 32 41
+ControlType.Pane "" 384 60 430 41
+ControlType.Pane "" 68 60 884 692

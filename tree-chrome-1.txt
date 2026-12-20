@@ -1,0 +1,38 @@
+ControlType.Window "example.com - Google Chrome" 60 60 900 700
+ControlType.Pane "example.com - Google Chrome" 68 60 884 692
+ControlType.Pane "" 68 60 884 692
+ControlType.Pane "" 68 60 884 692
+ControlType.Pane "" 815 61 137 39
+ControlType.Button "Minimize" 815 61 45 39
+ControlType.Button "Maximize" 860 61 46 39
+ControlType.Button "Close" 906 61 46 39
+ControlType.Pane "" 68 60 884 692
+ControlType.Pane "" 68 100 884 46
+ControlType.ToolBar "" 68 100 884 46
+ControlType.Button "Back" 74 106 34 34
+ControlType.Button "Forward" 110 106 34 34
+ControlType.Button "Reload" 146 106 34 34
+ControlType.Group "" 189 106 559 34
+ControlType.Button "View site information" 194 111 24 24
+ControlType.Edit "Address and search bar" 226 111 478 24
+ControlType.Pane "" 712 111 24 24
+ControlType.Button "Bookmark this tab" 712 111 24 24
+ControlType.Button "Sign in to Chrome?" 757 106 150 34
+ControlType.Button "Chrome" 912 106 34 34
+ControlType.Pane "" 68 146 884 606
+ControlType.Pane "" 68 147 884 605
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Document "" 68 147 884 605
+ControlType.Text "My website" 76 155 76 17
+ControlType.Pane "" 68 146 884 1
+ControlType.Pane "" 68 60 747 41
+ControlType.Pane "" 74 60 28 41
+ControlType.Button "Tab search" 74 66 28 28
+ControlType.Pane "" 96 60 256 41
+ControlType.Tab "" 96 60 256 41
+ControlType.TabItem "example.com - Memory usage - 16.7 MB" 96 60 256 41
+ControlType.Button "Close" 310 66 28 28
+ControlType.Pane "" 96 60 256 41
+ControlType.Button "New Tab" 346 60 28 41
+ControlType.Pane "" 386 60 429 41
+ControlType.Pane "" ∞ ∞ -∞ -∞

@@ -1,0 +1,113 @@
+ControlType.Pane "" 0 0 1600 1200
+ControlType.Pane "" 0 1160 1600 40
+ControlType.Pane "Start" 0 1160 48 40
+ControlType.Pane "" 48 1160 344 40
+ControlType.Pane "Type here to search" 48 1160 344 40
+ControlType.Pane "Task View" 392 1160 48 40
+ControlType.Pane "" 438 1160 973 40
+ControlType.Pane "Running applications" 440 1160 971 40
+ControlType.Pane "Running applications" 440 1160 971 40
+ControlType.Pane "" 1411 1160 189 40
+ControlType.Pane "" 1411 1160 24 40
+ControlType.Pane "" 1435 1160 48 40
+ControlType.Pane "User Promoted Notification Area" 1435 1160 48 40
+ControlType.Pane "System Clock, 5:25 AM, ‎12/‎20/‎2026" 1483 1160 64 40
+ControlType.Pane "Action Center, 2 new notifications" 1547 1160 48 40
+ControlType.Pane "" 1595 1160 5 40
+ControlType.Window "example.com - Profile 1 - Microsoft​ Edge" 60 60 900 700
+ControlType.Pane "example.com - Microsoft Edge" 68 60 884 692
+ControlType.Pane "" 68 60 884 692
+ControlType.Pane "" 68 60 884 692
+ControlType.Pane "" 814 61 138 39
+ControlType.Button "Minimize" 814 61 46 39
+ControlType.Button "Maximize" 860 61 46 39
+ControlType.Button "Close" 906 61 46 39
+ControlType.Pane "" 68 60 884 692
+ControlType.Pane "" 68 60 884 80
+ControlType.ToolBar "App bar" 68 100 884 40
+ControlType.Button "Back" 72 104 32 32
+ControlType.Button "Refresh" 108 104 32 32
+ControlType.Group "" 144 104 621 32
+ControlType.Button "View site information" 148 108 24 24
+ControlType.Edit "Address and search bar" 172 108 561 24
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" 737 108 24 24
+ControlType.Button "Add this page to favorites (Ctrl+D)" 737 108 24 24
+ControlType.Pane "" 769 100 32 40
+ControlType.Button "Favorites" 769 104 32 32
+ControlType.Button "Profile 1 Profile, Please sign in" 805 104 32 32
+ControlType.Button "Settings and more (Alt+F)" 841 104 32 32
+ControlType.Button "Chat" 877 104 71 32
+ControlType.Text "For quick access, place your favorites here on the favorites bar." 265 126 386 28
+ControlType.Hyperlink "Manage favorites now" 655 126 122 28
+ControlType.Pane "" 68 140 884 612
+ControlType.Pane "" 68 140 884 612
+ControlType.Pane "" 68 140 884 612
+ControlType.Pane "" 68 140 884 612
+ControlType.Pane "" 68 140 884 612
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Document "" 72 140 876 608
+ControlType.Text "My website" 80 148 76 17
+ControlType.Edit "" ∞ ∞ -∞ -∞
+ControlType.Tab "Tab bar" 70 60 744 41
+ControlType.Button "Search tabs" 72 60 32 36
+ControlType.Pane "" 100 60 256 41
+ControlType.Tab "" 100 60 256 41
+ControlType.TabItem "example.com - Memory usage - 24.5 MB" 100 60 256 41
+ControlType.Button "Close tab" 324 72 16 16
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" 100 60 256 41
+ControlType.Button "New Tab" 352 60 32 41
+ControlType.Pane "" 384 60 430 41
+ControlType.Pane "" 68 60 884 692
+ControlType.Pane "example.com" 144 136 426 246
+ControlType.Text "example.com" 145 137 424 244
+ControlType.Pane "" 144 136 426 246
+ControlType.Pane "" 144 136 426 246
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" 145 137 424 244
+ControlType.Pane "" 145 137 424 244
+ControlType.Pane "" 145 137 424 244
+ControlType.Pane "" 145 137 424 244
+ControlType.Pane "" 145 137 424 244
+ControlType.Pane "" 145 153 424 220
+ControlType.Pane "" 145 153 424 53
+ControlType.Pane "" 145 153 424 44
+ControlType.Button "Back" 161 153 24 24
+ControlType.Pane "" 193 153 332 40
+ControlType.TitleBar "Security" 193 153 332 20
+ControlType.Text "example.com" 193 173 332 20
+ControlType.Button "Close" 531 153 24 24
+ControlType.Pane "" 145 201 424 1
+ControlType.Pane "" 145 206 424 163
+ControlType.Pane "" 161 210 392 98
+ControlType.Text "Connection is secure" 199 220 344 20
+ControlType.Text "Connection is secure" 199 220 128 20
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Group "Your information (for example, passwords or credit card numbers) is kept private when it's sent to this site. Learn more" 199 240 344 60
+ControlType.Text "Your information (for example, passwords or credit card" 199 240 343 20
+ControlType.Text "numbers) is kept private when it's sent to this site. " 199 260 312 20
+ControlType.Hyperlink "Learn more" 511 261 32 19
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" 145 316 424 1
+ControlType.Button "Certificate details
+Open certificate details" 161 325 392 40
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" 211 232 41 25
+ControlType.Pane "" 211 232 41 25
+ControlType.ToolTip "Back" 211 232 41 25
+ControlType.Window "C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent" -32000 -32000 160 28
+ControlType.Document "Text Area" -32000 -32000 160 28
+ControlType.Pane "Program Manager" 0 0 1600 1200
+ControlType.Pane "" 0 0 1600 1200
+ControlType.Pane "FolderView" 0 0 1600 1200

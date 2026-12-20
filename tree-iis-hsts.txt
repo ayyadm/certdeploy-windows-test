@@ -1,0 +1,61 @@
+ControlType.Window "Internet Information Services (IIS) Manager" 60 20 1150 1050
+ControlType.Window "Edit Website HSTS" 423 410 424 270
+ControlType.Pane "" 431 441 408 191
+ControlType.Pane "" 445 455 380 163
+ControlType.Pane "Enable" 445 455 61 19
+ControlType.Pane "IncludeSubDomains" 445 538 132 19
+ControlType.Pane "Preload" 445 567 66 19
+ControlType.Pane "Redirect Http to Https" 445 596 142 19
+ControlType.Pane "Max-Age:" 445 484 59 15
+ControlType.Pane "0" 445 505 116 23
+ControlType.Pane "" 431 632 408 40
+ControlType.Pane "" 431 632 408 40
+ControlType.Pane "Cancel" 726 632 99 27
+ControlType.Pane "OK" 625 632 93 27
+ControlType.Pane "" 68 51 1134 1011
+ControlType.Pane "" 68 108 1134 931
+ControlType.Pane "" 275 109 720 902
+ControlType.Pane "" 288 154 694 844
+ControlType.Pane "" 288 161 694 837
+ControlType.Pane "" 289 191 692 806
+ControlType.Pane "" 289 162 692 29
+ControlType.Pane "" 330 165 121 23
+ControlType.Pane "" 333 168 98 17
+ControlType.Pane "Area" 645 165 115 23
+ControlType.Pane "" 288 154 694 7
+ControlType.Pane "My website Home" 333 122 649 25
+ControlType.Pane "" 275 1011 720 27
+ControlType.Pane "" 269 109 6 929
+ControlType.Pane "" 995 109 6 929
+ControlType.Pane "" 1001 109 200 929
+ControlType.Pane "Actions" 1002 110 198 23
+ControlType.Pane "" 1002 133 198 904
+ControlType.Pane "Help" 1028 617 32 20
+ControlType.Pane "HSTS..." 1028 592 43 20
+ControlType.Pane "Limits..." 1028 572 48 20
+ControlType.Pane "Configure" 1028 552 62 20
+ControlType.Pane "Advanced Settings..." 1028 527 114 20
+ControlType.Pane "Browse www.example.com on *:443 (https)" 1028 492 170 30
+ControlType.Pane "Browse example.com on *:443 (https)" 1028 462 169 30
+ControlType.Pane "Browse www.example.com on *:80 (http)" 1028 432 170 30
+ControlType.Pane "Browse example.com on *:80 (http)" 1028 402 163 30
+ControlType.Pane "Browse Website" 1028 382 98 20
+ControlType.Pane "Stop" 1028 357 31 20
+ControlType.Pane "Start" 1028 337 31 20
+ControlType.Pane "Restart" 1028 317 43 20
+ControlType.Pane "View Virtual Directories" 1028 267 128 20
+ControlType.Pane "View Applications" 1028 247 101 20
+ControlType.Pane "Basic Settings..." 1028 222 88 20
+ControlType.Pane "Bindings..." 1028 202 62 20
+ControlType.Pane "Edit Site" 1028 182 53 20
+ControlType.Pane "Edit Permissions..." 1028 157 102 20
+ControlType.Pane "Explore" 1028 137 46 20
+ControlType.Pane "Manage Website" 1002 292 196 25
+ControlType.Pane "" 69 109 200 929
+ControlType.Pane "" 70 158 198 879
+ControlType.Pane "" 70 133 198 25
+ControlType.Pane "Connections" 70 110 198 23
+ControlType.Pane "" 68 84 1134 24
+ControlType.Pane "" 68 51 1134 33
+ControlType.Pane "" 145 54 942 25
+ControlType.Pane "" 68 1039 1134 23
