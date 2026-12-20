@@ -336,7 +336,7 @@ try {
         $settings = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings'
         Set-ItemProperty -LiteralPath $settings -Name ProxyServer -Value "127.0.0.1:$ProxyPort"
         Set-ItemProperty -LiteralPath $settings -Name ProxyEnable -Value 1
-        $result = Invoke-Script $Certdeploy "-Setup -Server $away" @($Token, '1', '2', 'y')
+        $result = Invoke-Script $Certdeploy "-Setup -Server $away" @($Token, '', '', 'y')
         Assert-ExitCode $result 0
         Assert-Says $result.Output "through your proxy, http://127.0.0.1:$ProxyPort"
         $text = Read-Text (Join-Path $Configs "settings.$T.conf")
