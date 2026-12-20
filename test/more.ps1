@@ -42,6 +42,19 @@ function Get-Setting([string] $HostName, [string] $Name) {
     return "nothing called $Name"
 }
 
+# Windows' settings for each address or host name, without the certificate. Windows lists them in no fixed order.
+function Get-AllSettings {
+    $all = @{}
+    $text = (Invoke-Program $Netsh 'http show sslcert').Output -replace '(?m)^\s*Certificate (Hash|Store Name).*$', ''
+    foreach ($part in ($text -split '(?m)^(?=\s+(?:IP:port|Hostname:port|Central Certificate Store)\s*:)')) {
+        if ($part -match '^\s*(?:IP:port|Hostname:port|Central Certificate Store)\s*:\s*(\S+)') {
+            $all[$Matches[1]] = (@($part -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ }) -join "`n")
+        }
+    }
+
+    return $all
+}
+
 function Add-Site($Manager, [string] $Name, [string[]] $Bindings) {
     $site = $null
     foreach ($binding in $Bindings) {
@@ -178,7 +191,7 @@ try {
         $null = Invoke-Program (Join-Path $System32 'curl.exe') "-s -o NUL -H `"Host: settings.$T`" http://127.0.0.1/"
         $workers = @(Get-Process w3wp -ErrorAction SilentlyContinue | ForEach-Object { $_.Id }) -join ', '
         $configuration = Get-Configuration
-        $text = (Invoke-Program $Netsh "http show sslcert").Output -replace '(?m)^\s*Certificate (Hash|Store Name).*$', ''
+        $settings = Get-AllSettings
         Publish-More 2 20 $List
         $result = Invoke-Script $InstalledScript
         Assert-ExitCode $result 0
@@ -190,9 +203,11 @@ try {
         Assert-Served '_address' '205-2' -Address '127.0.0.2'
         Assert-Served '_address' '205-2' -Address '::1'
         Assert-That "applicationHost.config has the same settings" ((Get-Configuration) -eq $configuration)
-        $now = (Invoke-Program $Netsh "http show sslcert").Output -replace '(?m)^\s*Certificate (Hash|Store Name).*$', ''
-        $lines = @(Compare-Object ($text -split "`r?`n") ($now -split "`r?`n") | ForEach-Object { "$($_.SideIndicator) $($_.InputObject.Trim())" })
-        Assert-That "Windows' own TLS settings are the same" ($now -eq $text) ($lines -join ' / ')
+        $now = Get-AllSettings
+        $changed = @(@($settings.Keys) + @($now.Keys) | Sort-Object -Unique | Where-Object { $settings[$_] -cne $now[$_] })
+        Write-Host "    Windows has settings for: $(@($now.Keys | Sort-Object) -join ', ')"
+        Assert-That "Windows' own TLS settings are the same for each site" ($now.Count -ge 10 -and $changed.Count -eq 0) "There are $($now.Count). Changed: $($changed -join ', ')."
+        Assert-That "a setting that isn't the usual one is still there after a renewal" ($now["settings.${T}:443"] -match 'Negotiate Client Certificate\s*: Enabled' -and $now["two.two.${T}:443"] -match 'Negotiate Client Certificate\s*: Disabled')
         $after = @(Get-Process w3wp -ErrorAction SilentlyContinue | ForEach-Object { $_.Id }) -join ', '
         Assert-That "no application pool restarted" ($workers -ne '' -and $after -eq $workers) "Before: $workers. After: $after."
     }
