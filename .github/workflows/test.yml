@@ -18,7 +18,7 @@ jobs:
       matrix:
         os: [windows-2022, windows-2025]
         # more.ps1 has the less common servers. Each needs a server of its own.
-        test: [more]
+        test: [test, more]
     defaults:
       run:
         # Windows PowerShell 5.1, as on a server. pwsh would be PowerShell 7.

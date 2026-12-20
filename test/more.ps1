@@ -141,7 +141,7 @@ try {
         $result = Invoke-Script $Certdeploy "-Setup -Server $Server" (@($Token) + @($List | ForEach-Object { '' }) + @('y'))
         Assert-ExitCode $result 0
         Assert-Says $result.Output 'All done.'
-        Assert-That "it doesn't offer the FTP site" (-not $result.Output.Contains('Files'))
+        Assert-That "it doesn't offer the FTP site" ($result.Output -notmatch '(?m)^\s*\d+\. Files\b')
         Write-Indented (Get-Bindings | Format-Table -AutoSize | Out-String -Width 200)
         Assert-Served "settings.$T" '201-1'
         Assert-Served '_any' '202-1'
@@ -166,7 +166,7 @@ try {
     }
 
     Test-Scenario "The settings around the certificates" {
-        foreach ($pair in @(@('Negotiate Client Certificate', 'Enabled'), @('Verify Client Certificate Revocation', 'Disabled'), @('Disable HTTP2', 'Set'), @('Disable OCSP Stapling', 'Set'), @('Disable TLS1.3 over TCP', 'Set'))) {
+        foreach ($pair in @(@('Negotiate Client Certificate', 'Enabled'), @('Verify Client Certificate Revocation', 'Disabled'), @('Disable HTTP2', 'Set'), @('Disable OCSP Stapling', 'Set'), @('Disable TLS1.3', 'Set'))) {
             $now = Get-Setting "settings.$T" $pair[0]
             Assert-That "`"$($pair[0])`" is still $($pair[1]) after setup" ($now -eq $pair[1]) "It's $now."
         }

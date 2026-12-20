@@ -970,8 +970,134 @@ function Set-BindingCertificates([string] $File, [hashtable] $Config, [hashtable
     return $result
 }
 
-# Gives bindings a new certificate. The ones that have another certificate now change in one go: a server can have
-# hundreds of them, and reading IIS again for each takes minutes.
+# Windows keeps the certificate of an address and port, or of a host name and port, in an entry of its own, together with
+# settings such as whether to ask visitors for a certificate. IIS changes a certificate by deleting the entry and adding
+# another, without those settings. This changes only the certificate in it, in one step: when Windows refuses the new one,
+# the entry keeps the one it had.
+$WindowsEntryCode = @'
+using System;
+using System.ComponentModel;
+using System.Net;
+using System.Runtime.InteropServices;
+
+public static class CertdeployWindowsEntry
+{
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Settings
+    {
+        public int HashLength;
+        public IntPtr Hash;
+        public Guid AppId;
+        public IntPtr StoreName;
+        public int CheckMode;
+        public int RevocationFreshnessTime;
+        public int RevocationRetrievalTimeout;
+        public IntPtr ListIdentifier;
+        public IntPtr ListStoreName;
+        public int Flags;
+    }
+
+    [DllImport("httpapi.dll")]
+    private static extern int HttpInitialize(int version, int flags, IntPtr reserved);
+
+    [DllImport("httpapi.dll")]
+    private static extern int HttpTerminate(int flags, IntPtr reserved);
+
+    [DllImport("httpapi.dll")]
+    private static extern int HttpQueryServiceConfiguration(IntPtr service, int kind, IntPtr query, int queryLength, IntPtr entry, int entryLength, out int neededLength, IntPtr overlapped);
+
+    [DllImport("httpapi.dll")]
+    private static extern int HttpUpdateServiceConfiguration(IntPtr service, int kind, IntPtr entry, int entryLength, IntPtr overlapped);
+
+    // False when Windows has no such entry. The host name is empty for an entry of an address and port.
+    public static bool SetCertificate(IPEndPoint endpoint, string hostName, byte[] hash, string storeName)
+    {
+        const int Configuration = 2, NotFound = 2, BufferTooSmall = 122, AddressLength = 128;
+        bool hasName = !String.IsNullOrEmpty(hostName);
+        int kind = hasName ? 5 : 1;
+        int keyLength = hasName ? AddressLength + 8 : 8;
+        int queryLength = 8 + keyLength + 8;
+        IntPtr query = Marshal.AllocHGlobal(queryLength), address = Marshal.AllocHGlobal(AddressLength);
+        IntPtr name = Marshal.StringToHGlobalUni(hostName), store = Marshal.StringToHGlobalUni(storeName);
+        IntPtr newHash = Marshal.AllocHGlobal(hash.Length), entry = IntPtr.Zero;
+        bool isInitialized = false;
+        try
+        {
+            Check(HttpInitialize(1, Configuration, IntPtr.Zero));
+            isInitialized = true;
+            Marshal.Copy(new byte[queryLength], 0, query, queryLength);
+            Marshal.Copy(new byte[AddressLength], 0, address, AddressLength);
+            Marshal.Copy(hash, 0, newHash, hash.Length);
+            SocketAddress bytes = new IPEndPoint(hasName ? IPAddress.Any : endpoint.Address, endpoint.Port).Serialize();
+            for (int index = 0; index < bytes.Size; index++)
+            {
+                Marshal.WriteByte(hasName ? IntPtr.Add(query, 8) : address, index, bytes[index]);
+            }
+            Marshal.WriteIntPtr(query, hasName ? 8 + AddressLength : 8, hasName ? name : address);
+
+            int length;
+            int result = HttpQueryServiceConfiguration(IntPtr.Zero, kind, query, queryLength, IntPtr.Zero, 0, out length, IntPtr.Zero);
+            if (result == NotFound)
+            {
+                return false;
+            }
+            if (result != BufferTooSmall)
+            {
+                Check(result);
+            }
+            entry = Marshal.AllocHGlobal(length);
+            Check(HttpQueryServiceConfiguration(IntPtr.Zero, kind, query, queryLength, entry, length, out length, IntPtr.Zero));
+
+            IntPtr place = IntPtr.Add(entry, keyLength);
+            Settings settings = (Settings) Marshal.PtrToStructure(place, typeof(Settings));
+            settings.HashLength = hash.Length;
+            settings.Hash = newHash;
+            settings.StoreName = store;
+            Marshal.StructureToPtr(settings, place, false);
+            Check(HttpUpdateServiceConfiguration(IntPtr.Zero, kind, entry, keyLength + Marshal.SizeOf(typeof(Settings)), IntPtr.Zero));
+
+            return true;
+        }
+        finally
+        {
+            if (isInitialized)
+            {
+                HttpTerminate(Configuration, IntPtr.Zero);
+            }
+            foreach (IntPtr memory in new IntPtr[] { query, address, name, store, newHash, entry })
+            {
+                Marshal.FreeHGlobal(memory);
+            }
+        }
+    }
+
+    private static void Check(int result)
+    {
+        if (result != 0)
+        {
+            throw new Win32Exception(result);
+        }
+    }
+}
+'@
+
+# Changes the certificate in Windows' entry for a binding, and nothing else. Returns false when that can't be done here,
+# such as when a policy keeps PowerShell from compiling code: then IIS has to do it.
+function Set-WindowsEntry($Entry, [string] $Thumbprint, [string] $Store) {
+    if (-not ('CertdeployWindowsEntry' -as [type])) {
+        try {
+            Add-Type -TypeDefinition $WindowsEntryCode
+        } catch {
+            return $false
+        }
+    }
+    $name = if ($Entry.UsesSni) { $Entry.HostName } else { '' }
+
+    return [CertdeployWindowsEntry]::SetCertificate($Entry.Binding.EndPoint, $name, (ConvertFrom-Hex $Thumbprint), $Store)
+}
+
+# Gives bindings a new certificate. The ones IIS has to change do so in one go: a server can have hundreds of them, and
+# reading IIS again for each takes minutes.
 function Set-NewCertificate($Changes, [string] $Thumbprint) {
     $wanted = @{}
     foreach ($change in $Changes) {
@@ -981,6 +1107,9 @@ function Set-NewCertificate($Changes, [string] $Thumbprint) {
     $hasChanged = $false
     foreach ($entry in @(Get-HttpsBindings $manager)) {
         if ($entry.Thumbprint -and $entry.Thumbprint -ne $Thumbprint -and $wanted.ContainsKey("$($entry.Site)|$($entry.Information)")) {
+            if (Set-WindowsEntry $entry $Thumbprint 'My') {
+                continue
+            }
             $entry.Binding.CertificateHash = ConvertFrom-Hex $Thumbprint
             $entry.Binding.CertificateStoreName = 'My'
             $hasChanged = $true
@@ -1003,6 +1132,9 @@ function Set-BindingCertificate([string] $Site, [string] $Information, [string] 
             continue
         }
         if ($entry.Thumbprint) {
+            if (Set-WindowsEntry $entry $Thumbprint $Store) {
+                continue
+            }
             $entry.Binding.CertificateHash = ConvertFrom-Hex $Thumbprint
             $entry.Binding.CertificateStoreName = $Store
             $manager.CommitChanges()

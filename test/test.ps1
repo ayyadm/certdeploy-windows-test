@@ -118,6 +118,16 @@ try {
         Assert-Events 2 2 "IIS didn't take the new certificate"
     }
 
+    Test-Scenario 'IIS refuses it where certdeploy can only go through IIS' {
+        $result = Invoke-Script (Join-Path $PSScriptRoot 'refused.ps1') ('"{0}" -SkipKeyCheck -ThroughIis' -f $InstalledScript)
+        Assert-ExitCode $result 1
+        Assert-Says $result.Errors "IIS didn't take the new certificate, so its bindings are back on the previous one."
+        Assert-Served $ExistingHost '101-3' -Still
+        Assert-Served $NewHost '102-3' -Still
+        Assert-That "the certificates IIS refused aren't in the store any more" (@(Get-StoredCertificate '101-4').Count -eq 0 -and @(Get-StoredCertificate '102-4').Count -eq 0)
+        Assert-Events 2 2 "IIS didn't take the new certificate"
+    }
+
     Test-Scenario 'The run after that' {
         $result = Invoke-Script $InstalledScript
         Assert-ExitCode $result 0
