@@ -1,0 +1,57 @@
+name: Pictures for the guide
+
+on:
+  push:
+    branches: [pictures]
+
+permissions:
+  # Each job saves its pictures in a branch of its own.
+  contents: write
+
+jobs:
+  pictures:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    defaults:
+      run:
+        shell: powershell
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Install IIS
+        run: |
+          $result = Install-WindowsFeature -Name Web-Server, Web-Mgmt-Console, Web-Scripting-Tools
+          if (-not $result.Success) { throw 'IIS could not be installed.' }
+          Set-Service -Name WAS -StartupType Manual
+          Set-Service -Name W3SVC -StartupType Automatic
+          Start-Service -Name W3SVC
+
+      - name: Take the pictures
+        timeout-minutes: 15
+        run: |
+          & ./test/pictures.ps1 *>&1 | Tee-Object -FilePath "$env:RUNNER_TEMP\log.txt"
+          exit 0
+
+      - name: Save them
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Continue'
+          $folder = "$env:RUNNER_TEMP\pictures"
+          $null = New-Item -ItemType Directory -Force -Path $folder
+          Copy-Item "$env:RUNNER_TEMP\log.txt" $folder
+          Set-Location $folder
+          git init -q
+          git config user.name 'certdeploy test'
+          git config user.email 'certdeploy-test@example.invalid'
+          git add -A
+          git commit -q -m 'The pictures'
+          git push -q -f "https://x-access-token:$env:GH_TOKEN@github.com/${{ github.repository }}.git" HEAD:refs/heads/pictures-${{ matrix.os }}
+          exit 0
