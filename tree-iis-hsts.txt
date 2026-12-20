@@ -1,0 +1,95 @@
+ControlType.Window "Internet Information Services (IIS) Manager" 60 20 1150 1050
+ControlType.Window "Edit Website HSTS" 423 410 424 270
+ControlType.Pane "" 431 441 408 191
+ControlType.Pane "" 445 455 380 163
+ControlType.Pane "Enable" 445 455 61 19
+ControlType.Pane "IncludeSubDomains" 445 538 132 19
+ControlType.Pane "Preload" 445 567 66 19
+ControlType.Pane "Redirect Http to Https" 445 596 142 19
+ControlType.Text "Max-Age:" 445 484 58 15
+ControlType.Pane "0" 445 505 116 23
+ControlType.Pane "" 431 632 408 40
+ControlType.Pane "" 431 632 408 40
+ControlType.Pane "Cancel" 726 632 99 27
+ControlType.Pane "OK" 625 632 93 27
+ControlType.Pane "" 68 51 1134 1011
+ControlType.Pane "" 68 108 1134 931
+ControlType.Pane "" 275 109 720 902
+ControlType.Pane "" 288 154 694 844
+ControlType.Pane "" 288 161 694 837
+ControlType.Pane "" 289 191 692 806
+ControlType.ToolBar "Group by:" 289 162 692 29
+ControlType.Text "Filter:" 293 164 36 24
+ControlType.ComboBox "Filter:" 330 165 121 23
+ControlType.Pane "" 333 168 98 17
+ControlType.Button "Open" 435 166 15 21
+ControlType.Button "Go" 452 164 54 24
+ControlType.Button "Show All" 506 164 73 24
+ControlType.Separator "" 579 163 6 27
+ControlType.Text "Group by:" 585 164 59 24
+ControlType.ComboBox "Group by:" 645 165 115 23
+ControlType.Text "Group by:" 645 165 115 23
+ControlType.Button "Open" 744 166 15 21
+ControlType.Button "Views" 761 164 29 24
+ControlType.Text "" 288 154 694 7
+ControlType.Text "My website Home" 333 122 649 25
+ControlType.ToolBar "View switch control" 275 1011 720 27
+ControlType.Button "Features View" 281 1014 99 20
+ControlType.Button "Content View" 380 1014 98 20
+ControlType.Pane "" 269 109 6 929
+ControlType.Pane "" 995 109 6 929
+ControlType.Pane "" 1001 109 200 929
+ControlType.Text "Actions" 1002 110 198 23
+ControlType.Pane "" 1002 133 198 904
+ControlType.Pane "Help" 1028 617 32 20
+ControlType.Pane "HSTS..." 1028 592 44 20
+ControlType.Pane "Limits..." 1028 572 48 20
+ControlType.Text "Configure" 1028 552 62 20
+ControlType.Pane "Advanced Settings..." 1028 527 114 20
+ControlType.Pane "Browse www.example.com on *:443 (https)" 1028 492 169 30
+ControlType.Pane "Browse example.com on *:443 (https)" 1028 462 168 30
+ControlType.Pane "Browse www.example.com on *:80 (http)" 1028 432 169 30
+ControlType.Pane "Browse example.com on *:80 (http)" 1028 402 162 30
+ControlType.Text "Browse Website" 1028 382 98 20
+ControlType.Pane "Stop" 1028 357 31 20
+ControlType.Text "Start" 1028 337 31 20
+ControlType.Pane "Restart" 1028 317 43 20
+ControlType.Pane "View Virtual Directories" 1028 267 128 20
+ControlType.Pane "View Applications" 1028 247 101 20
+ControlType.Pane "Basic Settings..." 1028 222 88 20
+ControlType.Pane "Bindings..." 1028 202 62 20
+ControlType.Text "Edit Site" 1028 182 53 20
+ControlType.Pane "Edit Permissions..." 1028 157 102 20
+ControlType.Pane "Explore" 1028 137 45 20
+ControlType.Pane "Manage Website" 1002 292 196 25
+ControlType.Pane "" 69 109 200 929
+ControlType.Pane "" 70 158 198 879
+ControlType.ToolBar "" 70 133 198 25
+ControlType.Button "" 70 134 29 22
+ControlType.Button "" 99 134 23 22
+ControlType.Separator "" 122 133 6 25
+ControlType.Button "" 128 134 23 22
+ControlType.Separator "" 151 133 6 25
+ControlType.Button "" 157 134 23 22
+ControlType.Text "Connections" 70 110 198 23
+ControlType.MenuBar "" 68 84 1134 24
+ControlType.MenuItem "File" 74 86 37 20
+ControlType.MenuItem "View" 111 86 44 20
+ControlType.MenuItem "Help" 155 86 44 20
+ControlType.ToolBar "" 68 51 1134 33
+ControlType.Button "Back" 69 52 30 30
+ControlType.Button "Forward" 101 52 30 30
+ControlType.ToolBar "runnervm8z2it\Sites\My website" 145 54 942 25
+ControlType.Custom "Connections" 150 55 36 22
+ControlType.Custom "runnervm8z2it" 186 55 103 22
+ControlType.Custom "Sites" 289 55 51 22
+ControlType.Custom "My website" 340 55 87 22
+ControlType.Button "Refresh Page" 1090 54 23 20
+ControlType.Button "Stop" 1113 54 23 20
+ControlType.Button "Home" 1136 54 23 20
+ControlType.Separator "" 1159 53 6 23
+ControlType.Button "Help" 1165 54 32 20
+ControlType.StatusBar "" 68 1039 1134 23
+ControlType.Text "Ready" 70 1043 1004 16
+ControlType.Text "" 1074 1043 100 16
+ControlType.Text "" 1174 1043 16 16

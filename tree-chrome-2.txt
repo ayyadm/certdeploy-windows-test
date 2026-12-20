@@ -1,0 +1,125 @@
+ControlType.Pane "" 0 0 1600 1200
+ControlType.Pane "" 0 1152 1600 48
+ControlType.Pane "" 1366 1152 234 48
+ControlType.Pane "" 600 1152 356 48
+ControlType.Pane "Running applications" 600 1152 356 48
+ControlType.Pane "" 0 1152 1600 48
+ControlType.Pane "" 0 1152 1600 48
+ControlType.Button "Start" 556 1152 45 48
+ControlType.Button "Search" 603 1160 220 32
+ControlType.Text "Search" 640 1166 42 19
+ControlType.Button "Task View" 825 1152 44 48
+ControlType.Button "File Explorer pinned" 869 1152 44 48
+ControlType.Button "Microsoft Edge pinned" 913 1152 44 48
+ControlType.Button "Terminal - 1 running window" 957 1152 44 48
+ControlType.Button "Google Chrome - 1 running window" 1001 1152 44 48
+ControlType.Button "Show Hidden Icons" 1366 1152 32 48
+ControlType.Button "Azure Arc" 1398 1152 32 48
+ControlType.Image "" 1406 1168 16 16
+ControlType.Button "Network Network
+Internet access
+
+Ethernet 4
+No internet access" 1430 1152 28 48
+ControlType.Button "Volume No audio device is installed" 1458 1152 28 48
+ControlType.Button "Clock 5:28 AM
+‎12/‎20/‎2026" 1486 1152 74 48
+ControlType.Button "Notifications No new notifications (Do not disturb on)" 1560 1152 28 48
+ControlType.Button "Show Desktop" 1588 1152 12 48
+ControlType.Window "example.com - Google Chrome" 60 60 900 700
+ControlType.Pane "" 68 60 884 692
+ControlType.Pane "example.com - Google Chrome" 68 60 884 692
+ControlType.Pane "" 68 60 884 692
+ControlType.Pane "" 68 60 884 692
+ControlType.Pane "" 815 61 137 39
+ControlType.Button "Minimize" 815 61 45 39
+ControlType.Button "Maximize" 860 61 46 39
+ControlType.Button "Close" 906 61 46 39
+ControlType.Pane "" 68 60 884 692
+ControlType.Pane "" 68 100 884 46
+ControlType.ToolBar "" 68 100 884 46
+ControlType.Button "Back" 74 106 34 34
+ControlType.Button "Forward" 110 106 34 34
+ControlType.Button "Reload" 146 106 34 34
+ControlType.Group "" 189 106 559 34
+ControlType.Button "View site information" 194 111 24 24
+ControlType.Edit "Address and search bar" 226 111 478 24
+ControlType.Pane "" 712 111 24 24
+ControlType.Button "Bookmark this tab" 712 111 24 24
+ControlType.Button "Sign in to Chrome?" 757 106 150 34
+ControlType.Button "Chrome" 912 106 34 34
+ControlType.Pane "" 68 146 884 606
+ControlType.Pane "" 68 147 884 605
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Document "" 68 147 884 605
+ControlType.Text "My website" 76 155 76 17
+ControlType.Pane "" 68 146 884 1
+ControlType.Pane "" 68 60 747 41
+ControlType.Pane "" 74 60 28 41
+ControlType.Button "Tab search" 74 66 28 28
+ControlType.Pane "" 96 60 256 41
+ControlType.Tab "" 96 60 256 41
+ControlType.TabItem "example.com - Memory usage - 16.9 MB" 96 60 256 41
+ControlType.Button "Close" 310 66 28 28
+ControlType.Pane "" 96 60 256 41
+ControlType.Button "New Tab" 346 60 28 41
+ControlType.Pane "" 386 60 429 41
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "example.com" 183 136 334 247
+ControlType.Pane "" 183 136 334 247
+ControlType.Window "example.com" 183 136 334 247
+ControlType.Pane "" 183 136 334 247
+ControlType.Pane "" 183 136 334 247
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" 190 141 320 233
+ControlType.Pane "" 190 161 320 213
+ControlType.Pane "" 190 161 320 213
+ControlType.Pane "" 190 161 320 213
+ControlType.Pane "" 190 161 320 67
+ControlType.Pane "" 190 161 320 50
+ControlType.Button "Back" 206 161 28 28
+ControlType.Pane "" 242 161 216 42
+ControlType.TitleBar "Security" 242 161 216 24
+ControlType.Text "example.com" 242 185 216 18
+ControlType.Button "Close" 466 161 28 28
+ControlType.Pane "" 190 219 320 1
+ControlType.Pane "" 190 228 320 138
+ControlType.Pane "" 190 228 320 98
+ControlType.Text "Connection is secure" 242 238 248 20
+ControlType.Text "Connection is secure" 242 238 122 20
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Group "Your information (for example, passwords or credit card numbers) is private when it is sent to this site. Learn more" 242 258 248 56
+ControlType.Text "Your information (for example, passwords or" 242 258 235 18
+ControlType.Text "credit card numbers) is private when it is sent" 242 276 240 18
+ControlType.Text "to this site. " 242 295 61 18
+ControlType.Hyperlink "Learn more" 303 294 61 20
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Button "Certificate details
+Open certificate details" 190 326 320 40
+ControlType.Pane "" ∞ ∞ -∞ -∞
+ControlType.Pane "" 200 189 41 25
+ControlType.Pane "" 200 189 41 25
+ControlType.Pane "" 200 189 41 25
+ControlType.ToolTip "Back" 200 189 41 25
+ControlType.Window "C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent" ∞ ∞ -∞ -∞
+ControlType.Pane "" -31660 -31999 688 40
+ControlType.Pane "" -32000 -31999 1028 626
+ControlType.Tab "" -32000 -31991 340 32
+ControlType.List "" -31975 -31991 252 32
+ControlType.TabItem "C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent" -31973 -31991 248 32
+ControlType.Text "C:\ProgramData\GitHub\HostedComputeAgent\hosted-compute-agent" -31934 -31983 164 16
+ControlType.Button "Close Tab" -31766 -31987 32 24
+ControlType.SplitButton "New Tab" -31723 -31987 63 24
+ControlType.Custom "" -32000 -31959 1028 586
+ControlType.Text "Default" -32000 -31959 1028 586
+ControlType.ScrollBar "Vertical" -30988 -31959 16 586
+ControlType.Button "Vertical Small Decrease" -30988 -31959 16 16
+ControlType.Button "Vertical Large Decrease" -30988 -31943 16 449
+ControlType.Button "Vertical Large Increase" ∞ ∞ -∞ -∞
+ControlType.Button "Vertical Small Increase" -30988 -31389 16 16
+ControlType.Pane "Program Manager" 0 0 1600 1200
+ControlType.Pane "" 0 0 1600 1200
+ControlType.Pane "FolderView" 0 0 1600 1200
