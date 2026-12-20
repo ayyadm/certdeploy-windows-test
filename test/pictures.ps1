@@ -170,114 +170,203 @@ Invoke-Part 'sites' {
 }
 
 Invoke-Part 'start menu' {
+    # GitHub's servers start with a message about their paging file.
+    $note = @($Automation::RootElement.FindAll($Scope::Children, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -eq 'System Properties' })
+    foreach ($window in $note) { $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close() }
     Send-WindowsKey 0x58
+    foreach ($item in @($Automation::RootElement.FindAll($Scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -match '^(Windows PowerShell|Terminal) \(Admin\)' })) {
+        $area = $item.Current.BoundingRectangle
+        Write-Host "  $($item.Current.Name): $area"
+        $null = [Screen1]::SetCursorPos([int] ($area.X + $area.Width / 2), [int] ($area.Y + $area.Height / 2))
+    }
+    Start-Sleep -Seconds 1
     Save-Screen '2-right-click-start'
-    Write-Tree $Automation::RootElement 'right-click-start'
-    Send-Keys '{ESC}'
-    Send-WindowsKey
-    Save-Screen '3-start-menu'
-    Send-Keys 'powershell' 4
-    Save-Screen '4-search'
-    Send-Keys '{ESC}{ESC}'
+    Send-Keys '{ENTER}' 1
+    Send-Keys '{ESC}' 1
+}
+
+function Open-PowerShell {
+    Start-Process -FilePath $PowerShell -ArgumentList '-NoProfile -NoExit -Command "Set-Location C:\Windows\system32; Clear-Host"'
+    Start-Sleep -Seconds 4
+    $window = Get-Window '*Windows PowerShell*'
+    $null = [Screen1]::SetForegroundWindow([IntPtr] $window.Current.NativeWindowHandle)
+    Start-Sleep -Seconds 1
+    Write-Host "  $($window.Current.Name), $($window.Current.ClassName)"
+
+    return $window
+}
+
+# The guide's own commands, pasted as a customer does, up to the question about the token.
+Invoke-Part 'the guide''s commands' {
+    Get-Process | Where-Object { $_.MainWindowTitle -like '*PowerShell*' -and $_.Id -ne $PID } | ForEach-Object { Write-Host "  open already: $($_.ProcessName) $($_.MainWindowTitle)" }
+    $script:window = Open-PowerShell
+    $handle = [IntPtr] $window.Current.NativeWindowHandle
+    Save-Window 'powershell-1-empty' $handle
+    [Windows.Forms.Clipboard]::SetText((Read-Text (Join-Path $Guide 'setup.ps1')).TrimEnd())
+    $box = $window.Current.BoundingRectangle
+    $null = [Screen1]::SetCursorPos([int] ($box.X + 300), [int] ($box.Y + 300))
+    [Screen1]::mouse_event(8, 0, 0, 0, [IntPtr]::Zero)
+    [Screen1]::mouse_event(16, 0, 0, 0, [IntPtr]::Zero)
+    Start-Sleep -Seconds 3
+    Save-Screen '3-pasted'
+    Save-Window 'powershell-2-pasted' $handle
+    Send-Keys '{ENTER}' 12
+    Save-Window 'powershell-3-token' $handle
+    Send-Keys 'ck_deploy_made-up-for-this-picture-of-a-long-token-123' 1
+    Save-Window 'powershell-4-stars' $handle
+    [IO.File]::WriteAllText((Join-Path $Out 'commands.txt'), (Get-ConsoleText $window))
+    # What happens when they paste the commands again, in place of the token.
+    Send-Keys '{ENTER}' 4
+    $null = [Screen1]::SetCursorPos([int] ($box.X + 300), [int] ($box.Y + 300))
+    [Screen1]::mouse_event(8, 0, 0, 0, [IntPtr]::Zero)
+    [Screen1]::mouse_event(16, 0, 0, 0, [IntPtr]::Zero)
+    Start-Sleep -Seconds 3
+    Send-Keys '{ENTER}' 8
+    Save-Window 'powershell-5-wrong-paste' $handle
+    [IO.File]::WriteAllText((Join-Path $Out 'wrong-paste.txt'), (Get-ConsoleText $window))
+    $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+    Start-Sleep -Seconds 2
 }
 
 Invoke-Part 'setup' {
     $null = New-Item -ItemType Directory -Force 'C:\Program Files\certdeploy'
     Copy-Item -LiteralPath $Certdeploy -Destination $InstalledScript -Force
-    $before = @(Get-Process powershell | ForEach-Object { $_.Id })
-    Start-Process -FilePath $PowerShell -ArgumentList '-NoProfile -NoExit -Command "Set-Location ''C:\Program Files\certdeploy''; Clear-Host"'
-    $window = Get-Window '*Windows PowerShell*'
+    $window = Open-PowerShell
     $handle = [IntPtr] $window.Current.NativeWindowHandle
-    Start-Sleep -Seconds 3
-    $null = [Screen1]::SetForegroundWindow($handle)
-    Save-Window 'powershell-1-empty' $handle
+    Send-Keys "cd 'C:\Program Files\certdeploy'; cls{ENTER}" 2
     Send-Keys "powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\certdeploy.ps1 -Setup -Server $Server{ENTER}" 10
-    Save-Window 'powershell-2-token' $handle
-    [Windows.Forms.Clipboard]::SetText($FirstToken)
     Send-Keys ($FirstToken + '{ENTER}') 8
-    Save-Window 'powershell-3-sites' $handle
     Send-Keys '{ENTER}' 5
-    Save-Window 'powershell-4-agree' $handle
     Send-Keys '{ENTER}' 45
-    Save-Window 'powershell-5-done' $handle
+    Save-Window 'powershell-6-done' $handle
     [IO.File]::WriteAllText((Join-Path $Out 'setup.txt'), (Get-ConsoleText $window))
     Send-Keys 'cls{ENTER}' 2
     Send-Keys 'powershell.exe -NoProfile -ExecutionPolicy Bypass -File "C:\Program Files\certdeploy\certdeploy.ps1" -Status{ENTER}' 12
-    Save-Window 'powershell-6-status' $handle
     [IO.File]::WriteAllText((Join-Path $Out 'status.txt'), (Get-ConsoleText $window))
-    Save-Screen '5-powershell'
-    $null = [Screen1]::ShowWindow($handle, 6)
-    Get-Bindings | Format-Table -AutoSize | Out-String | Write-Host
+    Send-Keys 'cls{ENTER}' 2
+    # The short way to write it, as certdeploy's own messages do.
+    Send-Keys 'certdeploy.ps1 -Setup{ENTER}' 4
+    [IO.File]::WriteAllText((Join-Path $Out 'short.txt'), (Get-ConsoleText $window))
+    $window.GetCurrentPattern([System.Windows.Automation.WindowPattern]::Pattern).Close()
+    Get-Bindings | Where-Object { $_.Site -eq 'My website' } | Format-Table -AutoSize | Out-String | Write-Host
 }
 
+Invoke-Part 'back up' {
+    $appcmd = Join-Path $System32 'inetsrv\appcmd.exe'
+    Write-Host "  $(& $appcmd add backup before-certdeploy)"
+    Write-Host "  $(& $appcmd list backup)"
+    Write-Host "  $(& $appcmd restore backup before-certdeploy)"
+    Start-Sleep -Seconds 5
+    Write-Host "  W3SVC: $((Get-Service W3SVC).Status)"
+}
+
+function Find-Any($Root, [string] $Name, [int] $Seconds = 12) {
+    for ($attempt = 0; $attempt -lt $Seconds; $attempt++) {
+        foreach ($item in $Root.FindAll($Scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition)) {
+            if ($item.Current.Name -like $Name) { return $item }
+        }
+        Start-Sleep -Seconds 1
+    }
+    throw "there's nothing called `"$Name`"."
+}
+
+$IisArea = $null
 Invoke-Part 'IIS Manager' {
     Start-Process (Join-Path $System32 'inetsrv\InetMgr.exe')
-    $window = Get-Window 'Internet Information Services*' 60
-    $handle = [IntPtr] $window.Current.NativeWindowHandle
-    Start-Sleep -Seconds 5
-    $null = [Screen1]::ShowWindow($handle, 9)
-    $null = [Screen1]::MoveWindow($handle, 40, 40, 1180, 720, $true)
-    $null = [Screen1]::SetForegroundWindow($handle)
+    $script:iis = Get-Window 'Internet Information Services*' 60
+    $script:IisHandle = [IntPtr] $iis.Current.NativeWindowHandle
+    Start-Sleep -Seconds 8
+    $null = [Screen1]::ShowWindow($IisHandle, 9)
+    $null = [Screen1]::MoveWindow($IisHandle, 60, 60, 940, 600, $true)
+    $null = [Screen1]::SetForegroundWindow($IisHandle)
     Start-Sleep -Seconds 2
-    Save-Screen '6-iis'
-    Write-Tree $window 'iis-1'
-    Send-Keys '{RIGHT}' 2
-    Send-Keys '{RIGHT}' 1
-    Save-Screen '7-iis-open'
-    Write-Tree $window 'iis-2'
-    Invoke-Click (Find-Element $window 'Sites' 5) -Double
-    Start-Sleep -Seconds 2
-    Invoke-Click (Find-Element $window 'My website' 5)
-    Start-Sleep -Seconds 3
-    Save-Window 'iis-1-site' $handle
-    Write-Tree $window 'iis-3'
-    Invoke-Click (Find-Element $window 'Bindings...' 5)
-    Start-Sleep -Seconds 3
-    Save-Screen '8-bindings'
-    Save-Window 'iis-2-bindings' ([Screen1]::GetForegroundWindow())
-    Write-Tree $Automation::RootElement 'iis-4'
-    Send-Keys '{TAB}' 1
-    $dialog = $Automation::FromHandle([Screen1]::GetForegroundWindow())
-    $rows = @($dialog.FindAll($Scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -eq 'https' })
-    Write-Host "  https rows: $($rows.Count)"
-    Invoke-Click $rows[0]
-    Invoke-Click (Find-Element $dialog 'Edit...' 5)
-    Start-Sleep -Seconds 3
-    Save-Screen '9-edit-binding'
-    Save-Window 'iis-3-edit-binding' ([Screen1]::GetForegroundWindow())
-    Write-Tree $Automation::RootElement 'iis-5'
-    Send-Keys '{ESC}' 1
-    Send-Keys '{ESC}' 1
-    $null = [Screen1]::ShowWindow($handle, 6)
+    $tree = @($iis.FindAll($Scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.ClassName -match 'Tree' })[0]
+    $box = $tree.Current.BoundingRectangle
+    $null = [Screen1]::SetCursorPos([int] $box.X + 60, [int] $box.Y + 10)
+    [Screen1]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
+    [Screen1]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+    Start-Sleep -Seconds 1
+    Send-Keys '{HOME}{DOWN}{RIGHT}' 5
+    Send-Keys '{DOWN}{DOWN}{RIGHT}' 4
+    # Default Web Site, and then My website.
+    Send-Keys '{DOWN}{DOWN}' 6
+    $null = [Screen1]::SetCursorPos(1500, 100)
+    Start-Sleep -Seconds 1
+    Save-Window 'iis-1-site' $IisHandle
+    Write-Tree $iis 'iis-site'
 }
 
-foreach ($tool in @(
-    @{ Name = 'certificates'; File = 'certlm.msc'; Title = '*Certificates*' },
-    @{ Name = 'task-scheduler'; File = 'taskschd.msc'; Title = '*Task Scheduler*' },
-    @{ Name = 'event-viewer'; File = 'eventvwr.msc'; Title = '*Event Viewer*' }
+Invoke-Part 'bindings' {
+    Invoke-Click (Find-Any $iis 'Bindings*')
+    Start-Sleep -Seconds 3
+    $null = [Screen1]::SetCursorPos(1500, 100)
+    Save-Screen '4-bindings'
+    $script:BindingsHandle = [Screen1]::GetForegroundWindow()
+    Save-Window 'iis-2-bindings' $BindingsHandle
+    Write-Tree $iis 'iis-bindings'
+    Invoke-Click (Find-Any $iis 'https*' 5)
+    Invoke-Click (Find-Any $iis 'Edit*')
+    Start-Sleep -Seconds 3
+    $null = [Screen1]::SetCursorPos(1500, 100)
+    Save-Screen '5-edit-binding'
+    Save-Window 'iis-3-edit-binding' ([Screen1]::GetForegroundWindow())
+    Write-Tree $iis 'iis-edit-binding'
+    Send-Keys '{ESC}' 1
+    Send-Keys '{ESC}' 2
+}
+
+function Show-Redirect {
+    foreach ($address in 'http://example.com/', 'https://example.com/') {
+        $request = [Net.HttpWebRequest]::Create($address)
+        $request.AllowAutoRedirect = $false
+        $answer = $request.GetResponse()
+        Write-Host "  $address answers $([int] $answer.StatusCode), Location $($answer.Headers['Location']), HSTS $($answer.Headers['Strict-Transport-Security'])"
+        $answer.Close()
+    }
+}
+
+Invoke-Part 'HSTS' {
+    [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
+    Show-Redirect
+    Invoke-Click (Find-Any $iis 'HSTS*')
+    Start-Sleep -Seconds 3
+    Save-Window 'iis-4-hsts' ([Screen1]::GetForegroundWindow())
+    Write-Tree $iis 'iis-hsts'
+    Invoke-Click (Find-Any $iis 'Enable' 5)
+    Start-Sleep -Seconds 1
+    Invoke-Click (Find-Any $iis 'Redirect*' 5)
+    $null = [Screen1]::SetCursorPos(1500, 100)
+    Save-Window 'iis-5-hsts-filled' ([Screen1]::GetForegroundWindow())
+    Invoke-Click (Find-Any $iis 'OK' 5)
+    Start-Sleep -Seconds 5
+    Save-Screen '6-after-hsts'
+    Show-Redirect
+}
+Get-Process InetMgr -ErrorAction SilentlyContinue | Stop-Process -Force
+
+# What the two browsers call things, for the steps in the guide.
+foreach ($browser in @(
+    @{ Name = 'edge'; File = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe" },
+    @{ Name = 'chrome'; File = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" }
 )) {
-    Invoke-Part $tool.Name {
-        Start-Process (Join-Path $System32 'mmc.exe') -ArgumentList (Join-Path $System32 $tool.File)
-        $window = Get-Window $tool.Title 40
-        $handle = [IntPtr] $window.Current.NativeWindowHandle
-        Start-Sleep -Seconds 6
-        $null = [Screen1]::ShowWindow($handle, 9)
-        $null = [Screen1]::MoveWindow($handle, 40, 40, 1180, 720, $true)
-        $null = [Screen1]::SetForegroundWindow($handle)
+    Invoke-Part $browser.Name {
+        Start-Process $browser.File -ArgumentList '--no-first-run --no-default-browser-check --force-renderer-accessibility --window-size=900,700 --window-position=60,60 https://example.com/'
+        Start-Sleep -Seconds 12
+        Save-Screen "7-$($browser.Name)"
+        $window = Get-Window '*example.com*' 10
+        Write-Tree $window "$($browser.Name)-1"
+        $icon = @($window.FindAll($Scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.Name -match '^(View site information|View site info)' })[0]
+        Write-Host "  the icon: $($icon.Current.Name)"
+        Invoke-Click $icon
         Start-Sleep -Seconds 2
-        if ($tool.Name -eq 'certificates') {
-            Invoke-Click (Find-Element $window 'Personal' 5 'TreeItem') -Double
-            Invoke-Click (Find-Element $window 'Certificates' 5 'TreeItem')
-        } elseif ($tool.Name -eq 'event-viewer') {
-            Invoke-Click (Find-Element $window 'Windows Logs' 5 'TreeItem') -Double
-            Invoke-Click (Find-Element $window 'Application' 5 'TreeItem')
-        } else {
-            Invoke-Click (Find-Element $window 'Task Scheduler Library' 5 'TreeItem')
-        }
-        Start-Sleep -Seconds 4
-        Save-Window $tool.Name $handle
-        Write-Tree $window $tool.Name
-        $null = [Screen1]::ShowWindow($handle, 6)
+        Save-Screen "8-$($browser.Name)-icon"
+        $secure = Find-Any $Automation::RootElement '*onnection is secure*' 6
+        Write-Host "  then: $($secure.Current.Name)"
+        Invoke-Click $secure
+        Start-Sleep -Seconds 2
+        Save-Screen "9-$($browser.Name)-secure"
+        Write-Tree $Automation::RootElement "$($browser.Name)-2"
+        Get-Process msedge, chrome -ErrorAction SilentlyContinue | Stop-Process -Force
     }
 }
 
