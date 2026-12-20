@@ -94,7 +94,7 @@ $ErrorActionPreference = 'Stop'
 # Goes up with every change we publish. The copy on a server stays as it is until you download certdeploy again, and
 # our API keeps answering older ones. The first number is the one in its address, /v1: every 1.x works with the configs
 # you have, and updating never moves you to a 2.x. Before 1.4, it was one number: 4 was the last.
-$CertdeployVersion = '1.7'
+$CertdeployVersion = '1.8'
 $DefaultServer = 'https://ssl.redbit.net'
 $Guide = "$DefaultServer/deploy/iis"
 $OnWindows = [Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT
@@ -103,7 +103,7 @@ $WindowsInstallPath = if ($env:ProgramFiles) { Join-Path $env:ProgramFiles 'cert
 $SystemSid = 'S-1-5-18'
 $AdministratorsSid = 'S-1-5-32-544'
 $EventSource = 'certdeploy'
-# How to run this copy again, for the messages.
+# How to run this copy again, for the messages: the whole command, as PowerShell doesn't find a script by its name.
 $RunCommand = 'powershell.exe -ExecutionPolicy Bypass -File "{0}"' -f $(if ($PSCommandPath) { $PSCommandPath } else { 'certdeploy.ps1' })
 $Interactive = [Environment]::UserInteractive -and -not [Console]::IsOutputRedirected
 # Set by -Status, which leaves the event log alone.
@@ -460,7 +460,7 @@ function Get-ApiError([hashtable] $Answer) {
 }
 
 function Get-NewTokenAdvice([string] $Server, [string] $File) {
-    return "Make a new one on $Server/api-tokens, then run certdeploy.ps1 -Setup and paste it, or put it in $File."
+    return "Make a new one on $Server/api-tokens, then put it in $File, or run setup again and paste it: $RunCommand -Setup"
 }
 
 # What's wrong when we didn't send what certdeploy asked for, and what to do about it.
@@ -871,7 +871,7 @@ function Get-BindingPlan($Manager, [string] $File, [hashtable] $Config, [hashtab
     }
     foreach ($siteName in $Config.site) {
         if (@($Manager.Sites | Where-Object { $_.Name -eq $siteName }).Count -eq 0) {
-            $problems += "there's no IIS site called `"$siteName`". Correct site= in $File, or run certdeploy.ps1 -Setup and pick its sites again."
+            $problems += "there's no IIS site called `"$siteName`". Correct site= in $File, or run setup again and pick its sites: $RunCommand -Setup"
             continue
         }
         $siteBindings = @($bindings | Where-Object { $_.Site -eq $siteName })
@@ -887,7 +887,7 @@ function Get-BindingPlan($Manager, [string] $File, [hashtable] $Config, [hashtab
             if ($elsewhere.Count -gt 0) {
                 $problems += "$problem Another site has it: $(Get-BindingList $elsewhere). If `"$siteName`" doesn't need this certificate, take it out of $File."
             } else {
-                $problems += "$problem Run certdeploy.ps1 -Setup to add one, or add it in IIS Manager."
+                $problems += "$problem Add one in IIS Manager, or run setup again, which adds it: $RunCommand -Setup"
             }
             continue
         }
@@ -1334,7 +1334,7 @@ function Install-Certificate([string] $File) {
         if ($result.Changes.Count -gt 0) {
             $message += ", on $(Get-BindingList $result.Changes)"
         } elseif ($result.Using.Count -eq 0 -and $result.Problems.Count -eq 0) {
-            $message += '. No site uses it yet: run certdeploy.ps1 -Setup and pick its sites, or pick it in IIS Manager'
+            $message += '. No site uses it yet: run setup again and pick its sites, or pick it in IIS Manager'
         }
         Write-Installed "$message. Its serial number: $($pfx.Serial)"
         foreach ($problem in $result.Problems) {
@@ -1468,7 +1468,7 @@ function Show-InstalledStatus([string] $Name, [hashtable] $Config, [string] $Fil
     if ($plan.Using.Count -gt 0) {
         $line += ", on $(Get-BindingList $plan.Using)"
     } elseif ($plan.Changes.Count -eq 0 -and $plan.Problems.Count -eq 0) {
-        $line += '. No site uses it: run certdeploy.ps1 -Setup and pick its sites, or pick it in IIS Manager'
+        $line += ". No site uses it. Pick it in IIS Manager, or run setup again and pick its sites: $RunCommand -Setup"
     }
     [Console]::Out.WriteLine("$line.")
     if ($plan.Changes.Count -gt 0) {
@@ -1487,7 +1487,7 @@ function Show-TaskStatus([bool] $IsFine) {
         $task = Get-ScheduledTask -TaskName 'certdeploy' -ErrorAction Stop
         $info = Get-ScheduledTaskInfo -TaskName 'certdeploy' -ErrorAction Stop
     } catch {
-        Write-Problem "Task Scheduler doesn't run certdeploy here, so renewals won't install themselves. Run certdeploy.ps1 -Setup again."
+        Write-Problem "Task Scheduler doesn't run certdeploy here, so renewals won't install themselves. Run setup again: $RunCommand -Setup"
         return $false
     }
     if ([string] $task.State -eq 'Disabled') {
@@ -1497,7 +1497,7 @@ function Show-TaskStatus([bool] $IsFine) {
     # 0 is a run where nothing was wrong, and 1 one that found a problem, which the lines above name if it's still there.
     # The others mean that it's running, hasn't run yet, or is about to.
     if ($info.LastTaskResult -notin 0, 1, 267009, 267011, 267045) {
-        Write-Problem "Task Scheduler couldn't run certdeploy the last time (result $($info.LastTaskResult)). Run certdeploy.ps1 -Setup again."
+        Write-Problem "Task Scheduler couldn't run certdeploy the last time (result $($info.LastTaskResult)). Run setup again: $RunCommand -Setup"
         return $false
     }
     $next = if ($info.NextRunTime) { " Its next run is at $($info.NextRunTime.ToString('yyyy-MM-dd HH:mm', [Globalization.CultureInfo]::InvariantCulture))." } else { '' }
@@ -1667,7 +1667,7 @@ function ConvertFrom-CertificateList([string] $Text) {
 # Asks for a deploy token until one works, three times at most. Returns it with its list of certificates, or $null.
 function Read-DeployToken([string] $Server, [string] $Proxy) {
     for ($attempt = 1; $attempt -le 3; $attempt++) {
-        $token = (Read-Answer 'Paste your deploy token (right-click pastes, and it stays hidden), then press Enter' -Secret) -replace '\s', ''
+        $token = (Read-Answer "Paste your deploy token (right-click pastes it, and you'll see only stars), then press Enter" -Secret) -replace '\s', ''
         $problem = ''
         if ($token -eq '') {
             $problem = "you didn't paste a token."
@@ -1806,7 +1806,8 @@ function Read-SiteChoice($Sites, $Certificate) {
     $suggested = @(Get-SiteSuggestion $Sites $Certificate)
     $default = if ($suggested.Count -gt 0) { $suggested -join ', ' } else { '0' }
     for ($attempt = 1; $attempt -le 3; $attempt++) {
-        $answer = Read-Answer ('Which sites use {0}? Type their numbers, or 0 for none [{1}]' -f ($Certificate.Names -join ', '), $default) $default
+        $choice = if ($suggested.Count -gt 0) { "Press Enter to pick $default, or type other numbers, or 0 for none" } else { 'Type their numbers, or press Enter for none' }
+        $answer = Read-Answer "Which sites use $($Certificate.Names -join ', ')? $choice" $default
         if ($null -eq $answer) {
             break
         }
@@ -2194,7 +2195,7 @@ function Invoke-Setup([string] $Server) {
 Whoever reaches this server on $(@($forAddress | ForEach-Object { $_.Endpoint -replace ':443$', '' } | Select-Object -Unique) -join ', ') still gets the certificate of $(Get-BindingList $forAddress), not the new ones. To change that, tick `"Require Server Name Indication`" on that binding in IIS Manager, and give it a host name.")
     }
     [Console]::Out.WriteLine('')
-    if (-not (Read-Agreement 'Go ahead? [Y/n]' 'y')) {
+    if (-not (Read-Agreement 'Go ahead? Press Enter for yes, or type n for no' 'y')) {
         Write-Message 'nothing was changed.'
         return 1
     }
@@ -2306,7 +2307,7 @@ function Resolve-Action([string[]] $Words, [string[]] $Switches, [string] $Serve
         }
     }
     if ($problem) {
-        $problem += ' To see them all, run certdeploy.ps1 -Help.'
+        $problem += " To see them all, run: $RunCommand -Help"
     }
 
     return @{ Name = $(if ($actions.Count -gt 0) { $actions[0] } else { 'install' }); Paths = $paths; Problem = $problem }

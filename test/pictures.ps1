@@ -304,15 +304,26 @@ Invoke-Part 'bindings' {
     $script:BindingsHandle = [Screen1]::GetForegroundWindow()
     Save-Window 'iis-2-bindings' $BindingsHandle
     Write-Tree $iis 'iis-bindings'
-    Invoke-Click (Find-Any $iis 'https*' 5)
-    Invoke-Click (Find-Any $iis 'Edit*')
+    # The list's rows have no names here. The third one is https, for example.com: each is 19 high, below a header of 24.
+    $list = @($iis.FindAll($Scope::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.BoundingRectangle.Width -gt 400 -and $_.Current.BoundingRectangle.Height -eq 24 -and $_.Current.Name -eq '' })[0].Current.BoundingRectangle
+    $null = [Screen1]::SetCursorPos([int] $list.X + 60, [int] $list.Y + 72)
+    [Screen1]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
+    [Screen1]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+    Start-Sleep -Seconds 1
+    Invoke-Click (Find-Any $iis 'Edit...')
     Start-Sleep -Seconds 3
     $null = [Screen1]::SetCursorPos(1500, 100)
     Save-Screen '5-edit-binding'
     Save-Window 'iis-3-edit-binding' ([Screen1]::GetForegroundWindow())
     Write-Tree $iis 'iis-edit-binding'
-    Send-Keys '{ESC}' 1
-    Send-Keys '{ESC}' 2
+}
+
+# Closes the dialogs, and makes the window tall enough for the actions at the end of the list.
+Invoke-Part 'taller' {
+    foreach ($time in 1..3) { Send-Keys '{ESC}' 1 }
+    $null = [Screen1]::MoveWindow($IisHandle, 60, 20, 1150, 1050, $true)
+    Start-Sleep -Seconds 3
+    Save-Window 'iis-1-site-tall' $IisHandle
 }
 
 function Show-Redirect {
@@ -328,7 +339,7 @@ function Show-Redirect {
 Invoke-Part 'HSTS' {
     [Net.ServicePointManager]::SecurityProtocol = 'Tls12'
     Show-Redirect
-    Invoke-Click (Find-Any $iis 'HSTS*')
+    Invoke-Click (Find-Any $iis 'HSTS...')
     Start-Sleep -Seconds 3
     Save-Window 'iis-4-hsts' ([Screen1]::GetForegroundWindow())
     Write-Tree $iis 'iis-hsts'
@@ -367,6 +378,32 @@ foreach ($browser in @(
         Save-Screen "9-$($browser.Name)-secure"
         Write-Tree $Automation::RootElement "$($browser.Name)-2"
         Get-Process msedge, chrome -ErrorAction SilentlyContinue | Stop-Process -Force
+    }
+}
+
+# What a browser here leaves on the clipboard, when a page's button copies several lines.
+foreach ($copyPage in 'C:\inetpub\mywebsite\copy.html', 'C:\inetpub\wwwroot\copy.html') { [IO.File]::WriteAllText($copyPage, '<title>Copying</title><button style="position:fixed;inset:0;width:100%;height:100%" onclick="navigator.clipboard.writeText(`one\ntwo`).then(() => this.textContent = `copied`)">copy</button>') }
+foreach ($browser in @(
+    @{ Name = 'edge'; File = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"; Options = '--no-first-run --no-default-browser-check --window-size=900,700 --window-position=60,60' },
+    @{ Name = 'chrome'; File = "$env:ProgramFiles\Google\Chrome\Application\chrome.exe"; Options = '--no-first-run --no-default-browser-check --window-size=900,700 --window-position=60,60' },
+    @{ Name = 'firefox'; File = "$env:ProgramFiles\Mozilla Firefox\firefox.exe"; Options = '-width 900 -height 700' }
+)) {
+    Invoke-Part "copy with $($browser.Name)" {
+        [Windows.Forms.Clipboard]::SetText('before')
+        # Firefox has its own list of certificate authorities, so it gets the page as a file.
+        $address = if ($browser.Name -eq 'firefox') { 'http://localhost/copy.html' } else { 'https://example.com/copy.html' }
+        Start-Process $browser.File -ArgumentList "$($browser.Options) $address"
+        Start-Sleep -Seconds 15
+        $window = Get-Window 'Copying*' 10
+        $box = $window.Current.BoundingRectangle
+        $null = [Screen1]::SetForegroundWindow([IntPtr] $window.Current.NativeWindowHandle)
+        $null = [Screen1]::SetCursorPos([int] ($box.X + $box.Width / 2), [int] ($box.Y + $box.Height * 0.7))
+        [Screen1]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero)
+        [Screen1]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero)
+        Start-Sleep -Seconds 3
+        Save-Screen "10-copy-$($browser.Name)"
+        Write-Host "  the clipboard: $([Windows.Forms.Clipboard]::GetText() -replace "`r", '<CR>' -replace "`n", '<LF>')"
+        Get-Process msedge, chrome, firefox -ErrorAction SilentlyContinue | Stop-Process -Force
     }
 }
 
