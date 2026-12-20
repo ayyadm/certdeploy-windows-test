@@ -333,14 +333,16 @@ ProviderType = 12
 
     Test-Scenario "The guide's first commands, on a server without certdeploy" {
         $null = Invoke-Guide 'remove.ps1'
-        # All but the last line, which is setup.
+        # It's one line, because several can arrive in a window in reverse. The last command in it is setup.
         $null = Invoke-Guide 'update.ps1'
         Use-TestedScript
-        $lines = @((Read-Text (Join-Path $Guide 'setup.ps1')).Trim() -split "`r?`n")
-        $first = (Read-Text (Join-Path $Guide 'update.ps1')).Trim() -replace "`r`n", "`n"
-        Assert-That 'the lines before setup are the ones that update it' ((@($lines[0..($lines.Count - 2)]) -join "`n") -eq $first)
+        $setup = (Read-Text (Join-Path $Guide 'setup.ps1')).Trim()
+        Assert-That 'setup is one line' ($setup -notmatch "[`r`n]")
+        $lines = @($setup -split '; ')
+        $first = (Read-Text (Join-Path $Guide 'update.ps1')).Trim()
+        Assert-That 'the commands before setup are the ones that update it' ((@($lines[0..($lines.Count - 2)]) -join '; ') -eq $first)
         $program, $options = $lines[$lines.Count - 1] -split ' ', 2
-        Assert-That 'the last line starts setup' ($program -eq 'powershell.exe' -and $options -match ' -Setup$') $lines[$lines.Count - 1]
+        Assert-That 'the last command starts setup' ($program -eq 'powershell.exe' -and $options -match ' -Setup$') $lines[$lines.Count - 1]
         Publish-Certificates 8 1 $FirstToken
         # The token, the site by its name for each, as none has an older one of ours, and yes.
         $result = Invoke-Program $PowerShell "$options -Server $Server" "$FirstToken`r`nExisting site`r`nNew site`r`ny`r`n" (Split-Path -Parent $InstalledScript)
